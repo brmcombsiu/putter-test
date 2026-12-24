@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#121417">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Offline putter comparison tracker: discs × 4 distances × 5 rounds.">
+  <title>Putter Test</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="title">Putter Test</div>
+    <div class="topbar-right">
+      <div class="progress-pill" id="progressPill">0 / 100</div>
+      <button class="icon-top" id="maxBtn" aria-label="Maximize (hide header and tabs)" title="Maximize">⤢</button>
+    </div>
+  </header>
+  <!-- Session timer (counts up from the first score of this test). The tiny looping
+       video behind it is the backup keep-awake method; it turns the timer green while
+       it plays. Fixed-position so it stays on screen (and keeps playing) when maximized. -->
+  <div class="session-timer idle" id="sessionTimer" title="Time since your first score in this test">
+    <video id="awakeVideo" muted playsinline loop hidden></video>
+    <span id="timerText">0:00</span>
+  </div>
+  <button class="restore-btn" id="restoreBtn" aria-label="Exit full screen (show header and tabs)" title="Exit full screen">⤡</button>
+
+  <main>
+    <!-- ============ ENTRY ============ -->
+    <section class="view active" id="view-entry" aria-label="Station entry">
+      <!-- portrait: these three blocks stack; landscape: left = selectors, right = outcome buttons -->
+      <div class="entry-left">
+        <div class="banner" id="storageBanner" hidden>⚠ This browser view can't save data. Keep this page open, and use <b>Settings → Export JSON</b> before closing.</div>
+        <div class="entry-stats" id="entryStats"></div>
+        <div class="slotgrid" id="slotGrid" aria-label="Slot map: tap a cell to jump to it"></div>
+
+        <div class="group">
+          <div class="seg" id="moldSel" role="radiogroup" aria-label="Disc"></div>
+        </div>
+        <div class="group two-col">
+          <div class="seg seg-4" id="distSel" role="radiogroup" aria-label="Distance"></div>
+          <div class="seg seg-5" id="cycleSel" role="radiogroup" aria-label="Round"></div>
+        </div>
+
+        <div class="slot-status" id="slotStatus"></div>
+        <div class="station-order" id="stationOrder"></div>
+      </div>
+
+      <div class="entry-right">
+        <div class="outcomes">
+          <button class="out out-3" data-p1="1" data-p2="1">Both</button>
+          <button class="out out-2" data-p1="1" data-p2="0">1st Only</button>
+          <button class="out out-1" data-p1="0" data-p2="1">2nd Only</button>
+          <button class="out out-0" data-p1="0" data-p2="0">Miss Both</button>
+        </div>
+        <div class="flags">
+          <button class="flag" id="flagSpit" aria-pressed="false">Spit-out</button>
+          <button class="flag" id="flagNote" aria-pressed="false">Note</button>
+        </div>
+        <input class="note-input hidden" id="noteInput" type="text" maxlength="120" placeholder="Short note (saved with next tap)" autocomplete="off">
+      </div>
+
+      <div class="entry-controls">
+        <div class="entry-foot">
+          <button class="btn" id="undoBtn">↶ Undo</button>
+          <div class="rounds-seg" role="radiogroup" aria-label="Test length">
+            <button role="radio" data-rounds="3" aria-checked="false">Quick<small>3 rounds</small></button>
+            <button role="radio" data-rounds="5" aria-checked="true">Full<small>5 rounds</small></button>
+          </div>
+        </div>
+        <div class="toggle-row">
+          <label class="switch"><input type="checkbox" id="autoAdv"><span>Auto-advance</span></label>
+          <label class="switch"><input type="checkbox" id="wakeLock"><span>Keep screen from timing out</span></label>
+        </div>
+        <div class="awake-status" id="wakeStatus"></div>
+      </div>
+    </section>
+
+    <!-- ============ STANDINGS ============ -->
+    <section class="view" id="view-standings" aria-label="Standings">
+      <h2>Your totals (all discs)</h2>
+      <div id="myTotals"></div>
+
+      <h2>Standings</h2>
+      <div id="leaderboard" class="cards"></div>
+
+      <h2>Total score by distance</h2>
+      <div class="legend" id="distLegend"></div>
+      <div id="chartTotal" class="chart" role="img" aria-label="Stacked bar chart of total points by distance per disc"></div>
+
+      <h2>1st-putt make %</h2>
+      <div id="chartFirst" class="chart" role="img" aria-label="Bar chart of first-putt make percentage per disc"></div>
+
+      <h2>Table</h2>
+      <div class="table-wrap"><table id="standTable" class="stand-table"></table></div>
+      <p class="fine">Ranking: total points → 1st-putt makes → clean-release rating (Feel tab) → fewer spit-outs. % columns use logged entries.</p>
+    </section>
+
+    <!-- ============ TRENDS ============ -->
+    <section class="view" id="view-trends" aria-label="All-time trends">
+      <p class="fine" id="trendSummary"></p>
+      <h2>Your all-time totals (all discs)</h2>
+      <div id="myAllTime"></div>
+
+      <h2>All-time standings by disc</h2>
+      <label class="switch"><input type="checkbox" id="incCurrent"><span>Include current test (not saved yet)</span></label>
+      <div id="allTimeCards" class="cards"></div>
+      <p class="fine">Avg = average score per test, out of 60 (partial tests are scaled to 60). ± = how much the score varies from test to test (lower = more consistent). Trend = points gained or lost per test. Distance boxes show points % and 1st-putt %.</p>
+
+      <h2>Over time</h2>
+      <select id="trendMetric" aria-label="Trend metric">
+        <option value="total">Score (out of 60)</option>
+        <option value="me">My overall make % (all discs)</option>
+        <option value="first">1st-putt make %</option>
+        <option value="d20">20 ft points %</option>
+        <option value="d25">25 ft points %</option>
+        <option value="d30">30 ft points %</option>
+        <option value="d35">35 ft points %</option>
+      </select>
+      <div class="legend" id="trendLegend" style="margin-top:8px"></div>
+      <div id="chartTrend" class="chart" role="img" aria-label="Line chart of each disc's results across saved tests"></div>
+
+      <h2>Best at each distance (all-time)</h2>
+      <div id="bestByDist" class="best-grid"></div>
+
+      <h2>Saved tests</h2>
+      <ul id="sessionList" class="log-list"></ul>
+    </section>
+
+    <!-- ============ FEEL ============ -->
+    <section class="view" id="view-feel" aria-label="Tie-breaker and feel notes">
+      <h2>Tie-breaker &amp; feel</h2>
+      <div id="feelList"></div>
+    </section>
+
+    <!-- ============ SETTINGS ============ -->
+    <section class="view" id="view-settings" aria-label="Settings">
+      <h2>Discs in this test</h2>
+      <ul class="lineup" id="lineup"></ul>
+      <form class="add-disc" id="addDiscForm" autocomplete="off">
+        <input type="text" id="addName" maxlength="40" placeholder="Disc name" required>
+        <input type="text" id="addShort" maxlength="10" placeholder="Label (optional)">
+        <button class="btn primary" type="submit">Add disc</button>
+      </form>
+      <p class="fine" id="lineupNote"></p>
+
+      <h2>Test length</h2>
+      <div class="rounds-seg big" role="radiogroup" aria-label="Test length">
+        <button role="radio" data-rounds="3" aria-checked="false">Quick<small>3 rounds · <span class="rounds-count" data-for="3"></span></small></button>
+        <button role="radio" data-rounds="5" aria-checked="true">Full<small>5 rounds · <span class="rounds-count" data-for="5"></span></small></button>
+      </div>
+      <p class="fine">You can switch at any time; the choice carries over to new tests. Switching Full → Quick deletes anything already logged in rounds 4–5. Trends scale every test to 60 points, so quick and full tests compare fairly.</p>
+
+      <h2>Display</h2>
+      <label class="switch"><input type="checkbox" id="autoMax"><span>Start maximized (full screen, no header or tabs)</span></label>
+      <p class="fine">Use ⤢ in the header to maximize and ⤡ in the corner to get the header and tabs back. If the phone leaves full screen (e.g. the screen turns off), the next tap goes back to full screen.</p>
+      <label class="row-label">Screen rotation in full screen
+        <select id="orientSel">
+          <option value="landscape">Lock sideways (landscape)</option>
+          <option value="portrait">Lock upright (portrait)</option>
+          <option value="any">Don't lock (follow the phone)</option>
+        </select>
+      </label>
+      <label class="row-label">Sideways layout: outcome buttons on the
+        <select id="handSel">
+          <option value="right">Right side (right thumb)</option>
+          <option value="left">Left side (left thumb)</option>
+        </select>
+      </label>
+
+      <h2>Keeping the screen on</h2>
+      <p class="fine" id="wakeHelp"></p>
+
+      <h2>Entry log</h2>
+      <button class="btn wide-btn" id="openLogBtn">Open entry log ›</button>
+      <p class="fine">See, fix or delete any pair you've logged in this test.</p>
+
+      <h2>Rotation</h2>
+      <label class="row-label">Auto-advance order
+        <select id="advOrder">
+          <option value="station">Stay at distance: all discs → next round → next distance</option>
+          <option value="walk">Walk distances: all discs → next distance → next round</option>
+        </select>
+      </label>
+      <p class="fine">Every round at every station starts with a randomly chosen disc. At each distance, each disc leads off once before any disc leads twice. The order then follows your disc list from that disc.</p>
+      <button class="btn" id="reshuffleBtn">Reshuffle starting discs</button>
+
+      <h2>Export &amp; backup</h2>
+      <div class="btn-grid">
+        <button class="btn" id="csvBtn">Export CSV</button>
+        <button class="btn" id="jsonBtn">Export JSON</button>
+        <button class="btn" id="importBtn">Import JSON</button>
+        <button class="btn" id="historyCsvBtn">Export history CSV</button>
+      </div>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+
+      <h2>Reset</h2>
+      <div class="reset-box">
+        <button class="btn primary" id="newTestBtn">New test (keep history)</button>
+        <p class="fine">Saves this test to <b>Trends</b>, then clears the slots and feel notes for a fresh run. All-time stats and your disc list are kept.</p>
+        <button class="btn danger" id="eraseBtn">Erase everything</button>
+        <p class="fine">Deletes the current test <b>and</b> all saved history. Export a JSON backup first.</p>
+      </div>
+      <p class="fine" id="storageNote"></p>
+    </section>
+
+    <!-- ============ LOG (opened from Settings) ============ -->
+    <section class="view" id="view-log" aria-label="Entry log">
+      <button class="btn back-btn" id="logBackBtn">‹ Settings</button>
+      <h2>Entry log</h2>
+      <div class="filters">
+        <select id="fMold" aria-label="Filter disc"></select>
+        <select id="fDist" aria-label="Filter distance"></select>
+        <select id="fOrder" aria-label="Sort">
+          <option value="recent">Newest</option>
+          <option value="slot">By slot</option>
+        </select>
+      </div>
+      <div class="log-count" id="logCount"></div>
+      <ul id="logList" class="log-list"></ul>
+    </section>
+  </main>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-view="entry">Entry</button>
+    <button class="tab" data-view="standings">Standings</button>
+    <button class="tab" data-view="trends">Trends</button>
+    <button class="tab" data-view="feel">Feel</button>
+    <button class="tab" data-view="settings">Settings</button>
+  </nav>
+
+  <!-- Edit dialog -->
+  <dialog id="editDlg">
+    <form method="dialog" id="editForm">
+      <h3>Edit entry</h3>
+      <label class="row-label">Disc <select id="eMold"></select></label>
+      <div class="row2">
+        <label class="row-label">Distance <select id="eDist"></select></label>
+        <label class="row-label">Round <select id="eCycle"></select></label>
+      </div>
+      <div class="row2">
+        <label class="switch"><input type="checkbox" id="eP1"><span>1st putt made</span></label>
+        <label class="switch"><input type="checkbox" id="eP2"><span>2nd putt made</span></label>
+      </div>
+      <label class="switch"><input type="checkbox" id="eSpit"><span>Spit-out</span></label>
+      <label class="row-label">Note <input type="text" id="eNote" maxlength="120"></label>
+      <div class="dlg-actions">
+        <button type="button" class="btn danger" id="eDelete">Delete</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn" id="eCancel">Cancel</button>
+        <button type="button" class="btn primary" id="eSave">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="tip" id="chartTip" hidden></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

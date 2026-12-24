@@ -1,0 +1,1640 @@
+'use strict';
+
+/* =========================================================
+   Putter Test — discs × 4 distances × 5 rounds
+   (default: 5 discs = 100 pairs). Data lives in localStorage.
+   ========================================================= */
+
+const DEFAULT_MOLDS = [
+  { name: 'JK Pro Aviar',        short: 'JK Aviar' },
+  { name: 'KC Pro Aviar',        short: 'KC Aviar' },
+  { name: 'Gateway Wizard',      short: 'Wizard' },
+  { name: 'Dynamic Discs Judge', short: 'Judge' },
+  { name: 'Discraft Focus',      short: 'Focus' },
+];
+const DISTS = [20, 25, 30, 35];
+const CYCLES = [1, 2, 3, 4, 5];   // every possible round ("Cycle" in the CSV)
+const FULL_ROUNDS = 5;             // full test: 5 rounds
+const QUICK_ROUNDS = 3;            // quick test: 3 rounds
+const NORM_TOTAL = 60;             // trend scores are scaled to a full test's 60
+const MIN_MOLDS = 2;
+const MAX_MOLDS = 8;
+const DIST_COLORS = ['#9dc8f7', '#519ced', '#2370cd', '#1757ac'];
+// One color per disc in trend charts (8 slots, validated on the dark chart surface).
+const PALETTE = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'];
+const OTHER_COLOR = '#8a919c';
+const OUTCOME_LABEL = { 3: 'Both', 2: '1st Only', 1: '2nd Only', 0: 'Miss Both' };
+const STORE_KEY = 'putterTest.v1';
+const UNDO_LIMIT = 100;
+// 2-second, 32×32 looping clips (solid green + silent audio track), WebM and MP4.
+// It plays behind the session timer, so the timer turns green while it runs. Playing it is the
+// backup way to keep the screen awake where the Wake Lock API isn't available.
+const AWAKE_WEBM = 'data:video/webm;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQRChYECGFOAZwEAAAAAAAhTEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHYTbuMU6uEElTDZ1OsggGETbuMU6uEHFO7a1Osggg97AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsirXsYMPQkBNgI1MYXZmNjAuMTYuMTAwV0GNTGF2ZjYwLjE2LjEwMESJiECfYAAAAAAAFlSua0CmrgEAAAAAAAA414EBc8WI8iBNv3bIE7OcgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QL68IA4ImwgSC6gSCagQKuAQAAAAAAAFzXgQJzxYiYrNeTomiFD5yBACK1nIN1bmSIgQCGhkFfT1BVU1aqg2MuoFa7hATEtACDgQLhkZ+BAbWIQOdwAAAAAABiZIEQY6KTT3B1c0hlYWQBATgBgLsAAAAAABJUw2dA1nNzoGPAgGfImkWjh0VOQ09ERVJEh41MYXZmNjAuMTYuMTAwc3PWY8CLY8WI8iBNv3bIE7NnyKFFo4dFTkNPREVSRIeUTGF2YzYwLjMxLjEwMiBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAyLjAwMDAwMDAwMABzc9djwItjxYiYrNeTomiFD2fIokWjh0VOQ09ERVJEh5VMYXZjNjAuMzEuMTAyIGxpYm9wdXNnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAyLjAwODAwMDAwMAAfQ7Z1RdfngQCji4IAAIAIC+Y7I6tgo72BAACA0AIAnQEqIAAgAABHCIWFiIWEiAICAnWqA/gCCCEIPQD+/fVB/9NI8aR40j5i3/4rf8Vv+K3/8TiAo4qCABWACAissw7Go4qCACmACAissw7Go4qCAD2ACAissw7Go4qCAFGACAissw7Go4qCAGWACAissw7Go4qCAHmACAissw7Go4qCAI2ACAissw7Go4qCAKGACAissw7Go4qCALWACAissw7Go4qCAMmACAissw7Go5WBAMgAsQEAARAQABgAGFgv9AAIcACjioIA3YAICKyzDsajioIA8YAICKyzDsajioIBBYAICKyzDsajioIBGYAICKyzDsajioIBLYAICKyzDsajioIBQYAICKyzDsajioIBVYAICKyzDsajioIBaYAICKyzDsajioIBfYAICKyzDsajioIBkYAICKyzDsajlYEBkACxAQABEBAAGAAYWC/0AAhwAKOKggGlgAgIrLMOxqOKggG5gAgIrLMOxqOKggHNgAgIrLMOxqOKggHhgAgIrLMOxqOKggH1gAgIrLMOxqOKggIJgAgIrLMOxqOKggIdgAgIrLMOxqOKggIxgAgIrLMOxqOKggJFgAgIrLMOxqOKggJZgAgIrLMOxqOVgQJYALEBAAEQEAAYABhYL/QACHAAo4qCAm2ACAissw7Go4qCAoGACAissw7Go4qCApWACAissw7Go4qCAqmACAissw7Go4qCAr2ACAissw7Go4qCAtGACAissw7Go4qCAuWACAissw7Go4qCAvmACAissw7Go4qCAw2ACAissw7Go4qCAyGACAissw7Go5WBAyAAsQEAARAQABgAGFgv9AAIcACjioIDNYAICKyzDsajioIDSYAICKyzDsajioIDXYAICKyzDsajioIDcYAICKyzDsajioIDhYAICKyzDsajioIDmYAICKyzDsajioIDrYAICKyzDsajioIDwYAICKyzDsajioID1YAICKyzDsajioID6YAICKyzDsajlYED6ACxAQABEBAAGAAYWC/0AAhwAKOKggP9gAgIrLMOxqOKggQRgAgIrLMOxqOKggQlgAgIrLMOxqOKggQ5gAgIrLMOxqOKggRNgAgIrLMOxqOKggRhgAgIrLMOxqOKggR1gAgIrLMOxqOKggSJgAgIrLMOxqOKggSdgAgIrLMOxqOKggSxgAgIrLMOxqOVgQSwALEBAAEQEAAYABhYL/QACHAAo4qCBMWACAissw7Go4qCBNmACAissw7Go4qCBO2ACAissw7Go4qCBQGACAissw7Go4qCBRWACAissw7Go4qCBSmACAissw7Go4qCBT2ACAissw7Go4qCBVGACAissw7Go4qCBWWACAissw7Go4qCBXmACAissw7Go5WBBXgAsQEAARAQFGAAYWC/0AAhwACjioIFjYAICKyzDsajioIFoYAICKyzDsajioIFtYAICKyzDsajioIFyYAICKyzDsajioIF3YAICKyzDsajioIF8YAICKyzDsajioIGBYAICKyzDsajioIGGYAICKyzDsajioIGLYAICKyzDsajioIGQYAICKyzDsajlYEGQACxAQABEBAAGAAYWC/0AAhwAKOKggZVgAgIrLMOxqOKggZpgAgIrLMOxqOKggZ9gAgIrLMOxqOKggaRgAgIrLMOxqOKggalgAgIrLMOxqOKgga5gAgIrLMOxqOKggbNgAgIrLMOxqOKggbhgAgIrLMOxqOKggb1gAgIrLMOxqOKggcJgAgIrLMOxqOVgQcIALEBAAEQEAAYABhYL/QACHAAo4qCBx2ACAissw7Go4qCBzGACAissw7Go4qCB0WACAissw7Go4qCB1mACAissw7Go4qCB22ACAissw7Go4qCB4GACAissw7Go4qCB5WACAissw7Go4qCB6mACAissw7Go4qCB72ACAissw7GoJOhioIH0QAICKyzDsZ1ooQAzf5gHFO7a5G7j7OBALeK94EB8YICYPCBEA==';
+const AWAKE_MP4 = 'data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAcNbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAB9AAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAAuJ0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAB9AAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAACAAAAAgAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAfQAAAQAAABAAAAAAJabWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAoAAAAUABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAACBW1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAcVzdGJsAAAAwXN0c2QAAAAAAAAAAQAAALFhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAACAAIABIAAAASAAAAAAAAAABFUxhdmM2MC4zMS4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAAN2F2Y0MBZAAK/+EAGWdkAAqscgRJbARAAAADAEAAAAMCg8SJYRgBAAdo6EODksiw/fj4AAAAABBwYXNwAAAAAQAAAAEAAAAUYnRydAAAAAAAAA0MAAANDAAAABhzdHRzAAAAAAAAAAEAAAAKAAAIAAAAABRzdHNzAAAAAAAAAAEAAAABAAAAOGN0dHMAAAAAAAAABQAAAAEAABAAAAAAAQAAUAAAAAABAAAgAAAAAAMAAAAAAAAABAAACAAAAAAoc3RzYwAAAAAAAAACAAAAAQAAAAIAAAABAAAAAgAAAAEAAAABAAAAPHN0c3oAAAAAAAAAAAAAAAoAAALOAAAADQAAAA0AAAANAAAADQAAAA0AAAANAAAADQAAAA0AAAANAAAANHN0Y28AAAAAAAAACQAABz0AAAotAAAKTgAACmsAAAqIAAAKqQAACsYAAArjAAALBAAAA1V0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAACAAAAAAAAB9AAAAAAAAAAAAAAAAEBAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAfQAAAEAAABAAAAAALNbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABWIgAAsERVxAAAAAAALWhkbHIAAAAAAAAAAHNvdW4AAAAAAAAAAAAAAABTb3VuZEhhbmRsZXIAAAACeG1pbmYAAAAQc21oZAAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAACPHN0YmwAAAB+c3RzZAAAAAAAAAABAAAAbm1wNGEAAAAAAAAAAQAAAAAAAAAAAAEAEAAAAABWIgAAAAAANmVzZHMAAAAAA4CAgCUAAgAEgICAF0AVAAAAAAAfQAAAAwIFgICABROIVuUABoCAgAECAAAAFGJ0cnQAAAAAAAAfQAAAAwIAAAAgc3R0cwAAAAAAAAACAAAALAAABAAAAAABAAAARAAAAGRzdHNjAAAAAAAAAAcAAAABAAAAAQAAAAEAAAACAAAABQAAAAEAAAADAAAABAAAAAEAAAAFAAAABQAAAAEAAAAGAAAABAAAAAEAAAAIAAAABQAAAAEAAAAJAAAADQAAAAEAAADIc3RzegAAAAAAAAAAAAAALQAAABUAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAAAQAAAAEAAAABAAAADRzdGNvAAAAAAAAAAkAAAoYAAAKOgAAClsAAAp4AAAKlQAACrYAAArTAAAK8AAACxEAAAAac2dwZAEAAAByb2xsAAAAAgAAAAH//wAAABxzYmdwAAAAAHJvbGwAAAABAAAALQAAAAEAAABidWR0YQAAAFptZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAAC1pbHN0AAAAJal0b28AAAAdZGF0YQAAAAEAAAAATGF2ZjYwLjE2LjEwMAAAAAhmcmVlAAAEEG1kYXQAAAKvBgX//6vcRem95tlIt5Ys2CDZI+7veDI2NCAtIGNvcmUgMTY0IHIzMTA4IDMxZTE5ZjkgLSBILjI2NC9NUEVHLTQgQVZDIGNvZGVjIC0gQ29weWxlZnQgMjAwMy0yMDIzIC0gaHR0cDovL3d3dy52aWRlb2xhbi5vcmcveDI2NC5odG1sIC0gb3B0aW9uczogY2FiYWM9MSByZWY9MTYgZGVibG9jaz0xOjA6MCBhbmFseXNlPTB4MzoweDEzMyBtZT11bWggc3VibWU9MTAgcHN5PTEgcHN5X3JkPTEuMDA6MC4wMCBtaXhlZF9yZWY9MSBtZV9yYW5nZT0yNCBjaHJvbWFfbWU9MSB0cmVsbGlzPTIgOHg4ZGN0PTEgY3FtPTAgZGVhZHpvbmU9MjEsMTEgZmFzdF9wc2tpcD0xIGNocm9tYV9xcF9vZmZzZXQ9LTIgdGhyZWFkcz0xIGxvb2thaGVhZF90aHJlYWRzPTEgc2xpY2VkX3RocmVhZHM9MCBucj0wIGRlY2ltYXRlPTEgaW50ZXJsYWNlZD0wIGJsdXJheV9jb21wYXQ9MCBjb25zdHJhaW5lZF9pbnRyYT0wIGJmcmFtZXM9OCBiX3B5cmFtaWQ9MiBiX2FkYXB0PTIgYl9iaWFzPTAgZGlyZWN0PTMgd2VpZ2h0Yj0xIG9wZW5fZ29wPTAgd2VpZ2h0cD0yIGtleWludD0yNTAga2V5aW50X21pbj01IHNjZW5lY3V0PTQwIGludHJhX3JlZnJlc2g9MCByY19sb29rYWhlYWQ9NjAgcmM9Y3JmIG1idHJlZT0xIGNyZj00MC4wIHFjb21wPTAuNjAgcXBtaW49MCBxcG1heD02OSBxcHN0ZXA9NCBpcF9yYXRpbz0xLjQwIGFxPTE6MS4wMACAAAAAF2WIgQACf/5tC8yxHk5JraWNHAkTu3+BAAAACUGaCS2If/8pYN4CAExhdmM2MC4zMS4xMDIAAjBADgAAAAlBnhCHEEv/kIEBGCAHARggBwEYIAcBGCAHARggBwAAAAkBnhgmiH//nYABGCAHARggBwEYIAcBGCAHAAAACQGeGEaIf/+dgQEYIAcBGCAHARggBwEYIAcAAAAJAZ4YZoh//52BARggBwEYIAcBGCAHARggBwEYIAcAAAAJAZ4YrUh//52BARggBwEYIAcBGCAHARggBwAAAAkBnhjNSH//nYEBGCAHARggBwEYIAcBGCAHAAAACQGeGO1If/+dgAEYIAcBGCAHARggBwEYIAcBGCAHAAAACQGeGQ1If/+dgAEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAcBGCAHARggBwEYIAc=';
+
+const $ = (id) => document.getElementById(id);
+const slotKey = (m, d, c) => `${m}-${d}-${c}`;
+const pairPts = (e) => (e.p1 ? 2 : 0) + (e.p2 ? 1 : 0);
+const pct = (num, den) => (den ? Math.round((num / den) * 100) + '%' : '–');
+const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+// Everything below depends on how many rounds this test uses (quick = 3, full = 5).
+const rounds = () => S.settings.rounds;
+const cycles = () => CYCLES.slice(0, rounds());
+const slotsPerMold = () => DISTS.length * rounds();  // 20 full · 12 quick
+const maxPerDist = () => rounds() * 3;               // 15 full · 9 quick
+const maxTotal = () => maxPerDist() * DISTS.length;  // 60 full · 36 quick
+const firstMax = () => slotsPerMold();               // 1st putts per disc
+const totalSlots = () => S.molds.length * slotsPerMold();
+const blankFeel = () => ({ clean: null, matched: null, extraSpits: 0, notes: '' });
+const autoShort = (name) => (name.length <= 10 ? name : name.split(/\s+/).pop().slice(0, 10));
+
+function num(v, fallback = 0) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+/* ---------------- rotation ---------------- */
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+// For every distance, pick which disc leads off each round. Draws from a shuffled
+// "bag" of all discs, so each disc leads once before any disc leads twice, and the
+// same disc never leads two rounds in a row.
+function randomStarts(n) {
+  const out = {};
+  for (const d of DISTS) {
+    const list = [];
+    while (list.length < CYCLES.length) {
+      const bag = shuffle([...Array(n).keys()]);
+      if (n > 1 && list.length && bag[0] === list[list.length - 1]) bag.push(bag.shift());
+      list.push(...bag);
+    }
+    out[d] = list.slice(0, CYCLES.length);
+  }
+  return out;
+}
+
+// Throwing order for one round at one station: starts at the random lead-off
+// disc, then follows the disc list.
+function moldsAt(d, c) {
+  const n = S.molds.length;
+  const start = S.starts[d][c - 1] % n;
+  return S.molds.map((_, i) => (start + i) % n);
+}
+
+function slotOrder() {
+  const list = [];
+  if (S.settings.order === 'walk') {
+    for (const c of cycles()) for (const d of DISTS) for (const m of moldsAt(d, c)) list.push({ m, d, c });
+  } else {
+    for (const d of DISTS) for (const c of cycles()) for (const m of moldsAt(d, c)) list.push({ m, d, c });
+  }
+  return list;
+}
+
+function firstEmptyAt(d) {
+  return slotOrder().find((s) => s.d === d && !S.entries[slotKey(s.m, s.d, s.c)]) || null;
+}
+
+function firstEmpty() {
+  return slotOrder().find((s) => !S.entries[slotKey(s.m, s.d, s.c)]) || null;
+}
+
+function advance() {
+  const list = slotOrder();
+  const idx = list.findIndex((s) => s.m === S.sel.m && s.d === S.sel.d && s.c === S.sel.c);
+  for (let i = 1; i <= list.length; i++) {
+    const s = list[(idx + i) % list.length];
+    if (!S.entries[slotKey(s.m, s.d, s.c)]) { S.sel = { ...s }; return true; }
+  }
+  return false;
+}
+
+/* ---------------- state ---------------- */
+
+// history, settings and the disc list survive "New test"; everything else is per-test.
+function defaultState(history = [], settings = null, molds = DEFAULT_MOLDS) {
+  const starts = randomStarts(molds.length);
+  return {
+    version: 3,
+    created: new Date().toISOString(),
+    testId: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    molds: molds.map((m) => ({ name: m.name, short: m.short })),
+    starts,
+    entries: {},
+    feel: molds.map(blankFeel),
+    settings: settings || { autoAdvance: true, order: 'station', wake: false, includeCurrent: false, autoMax: true, rounds: FULL_ROUNDS, orient: 'landscape', hand: 'right' },
+    sel: { m: starts[DISTS[0]][0], d: DISTS[0], c: 1 },
+    finishedAt: null, // time of the last putt once every slot is filled (stops the timer)
+    undo: [],
+    history,
+  };
+}
+
+function cleanEntry(e, n) {
+  const m = Number(e.m), d = Number(e.d), c = Number(e.c);
+  if (!(m >= 0 && m < n) || !DISTS.includes(d) || !CYCLES.includes(c)) return null;
+  return {
+    m, d, c,
+    p1: !!e.p1, p2: !!e.p2,
+    spit: !!e.spit, clean: !!e.clean,
+    note: String(e.note || '').slice(0, 200),
+    ts: Number(e.ts) || Date.now(),
+  };
+}
+
+function cleanSession(h) {
+  if (!h || typeof h !== 'object' || !Array.isArray(h.molds)) return null;
+  const distMap = (o) => Object.fromEntries(DISTS.map((d) => [d, num(o && o[d])]));
+  const molds = h.molds.map((m) => ({
+    name: String(m.name || ''),
+    short: String(m.short || ''),
+    total: num(m.total), n: num(m.n), first: num(m.first), second: num(m.second),
+    spits: num(m.spits), cleanTagged: num(m.cleanTagged),
+    byDist: distMap(m.byDist), nByDist: distMap(m.nByDist), firstByDist: distMap(m.firstByDist),
+    clean: m.clean >= 1 && m.clean <= 5 ? Number(m.clean) : null,
+    matched: m.matched === 'Y' || m.matched === 'N' ? m.matched : null,
+    notes: String(m.notes || ''),
+    rank: num(m.rank),
+  })).filter((m) => m.name);
+  return {
+    id: String(h.id || Date.now().toString(36)),
+    label: String(h.label || '').slice(0, 60),
+    start: num(h.start, Date.now()),
+    end: num(h.end, num(h.start, Date.now())),
+    n: num(h.n),
+    rounds: num(h.rounds, FULL_ROUNDS),
+    slots: num(h.slots, Math.max(molds.length * DISTS.length * num(h.rounds, FULL_ROUNDS), num(h.n))),
+    molds,
+  };
+}
+
+function cleanMolds(raw) {
+  if (!Array.isArray(raw)) return null;
+  const seen = new Set();
+  const molds = [];
+  for (const m of raw) {
+    const name = String((m && m.name) || '').trim().slice(0, 40);
+    if (!name || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    molds.push({ name, short: String(m.short || '').trim().slice(0, 10) || autoShort(name) });
+  }
+  return molds.length >= MIN_MOLDS && molds.length <= MAX_MOLDS ? molds : null;
+}
+
+function cleanStarts(raw, n) {
+  if (!raw || typeof raw !== 'object') return null;
+  for (const d of DISTS) {
+    const a = raw[d];
+    if (!Array.isArray(a) || a.length !== CYCLES.length || a.some((v) => !(Number(v) >= 0 && Number(v) < n))) return null;
+  }
+  return Object.fromEntries(DISTS.map((d) => [d, raw[d].map(Number)]));
+}
+
+// Accepts v1 (fixed 5 discs), v2 (+history) and v3 (+disc list, random starts) data.
+function normalize(raw, keepUndo) {
+  if (!raw || typeof raw !== 'object' || typeof raw.entries !== 'object') throw new Error('Not a Putter Test backup');
+  const history = (Array.isArray(raw.history) ? raw.history : []).map(cleanSession).filter(Boolean)
+    .sort((a, b) => a.start - b.start);
+  const molds = cleanMolds(raw.molds) || DEFAULT_MOLDS;
+  const out = defaultState(history, null, molds);
+  const n = out.molds.length;
+  if (raw.created) out.created = String(raw.created);
+  if (raw.testId) out.testId = String(raw.testId);
+  out.starts = cleanStarts(raw.starts, n) || out.starts;
+  const maxRound = raw.settings && raw.settings.rounds === QUICK_ROUNDS ? QUICK_ROUNDS : FULL_ROUNDS;
+  for (const e of Object.values(raw.entries || {})) {
+    const ce = e && cleanEntry(e, n);
+    if (ce && ce.c <= maxRound) out.entries[slotKey(ce.m, ce.d, ce.c)] = ce;
+  }
+  if (Array.isArray(raw.feel)) {
+    raw.feel.slice(0, n).forEach((f, i) => {
+      if (!f) return;
+      const clean = Number(f.clean);
+      out.feel[i] = {
+        clean: clean >= 1 && clean <= 5 ? clean : null,
+        matched: f.matched === 'Y' || f.matched === 'N' ? f.matched : null,
+        extraSpits: Math.max(0, num(f.extraSpits)),
+        notes: String(f.notes || ''),
+      };
+    });
+  }
+  if (raw.settings) {
+    out.settings.autoAdvance = raw.settings.autoAdvance !== false;
+    out.settings.order = raw.settings.order === 'walk' ? 'walk' : 'station';
+    out.settings.wake = !!raw.settings.wake;
+    out.settings.includeCurrent = raw.settings.includeCurrent === true;
+    out.settings.autoMax = raw.settings.autoMax !== false;
+    out.settings.rounds = raw.settings.rounds === QUICK_ROUNDS ? QUICK_ROUNDS : FULL_ROUNDS;
+    out.settings.orient = ['landscape', 'portrait', 'any'].includes(raw.settings.orient) ? raw.settings.orient : 'landscape';
+    out.settings.hand = raw.settings.hand === 'left' ? 'left' : 'right';
+  }
+  const s = raw.sel;
+  if (s && Number(s.m) >= 0 && Number(s.m) < n && DISTS.includes(Number(s.d)) && CYCLES.includes(Number(s.c))) {
+    out.sel = { m: Number(s.m), d: Number(s.d), c: Number(s.c) };
+  }
+  if (out.sel.c > out.settings.rounds) out.sel.c = 1;
+  if (raw.finishedAt) out.finishedAt = num(raw.finishedAt) || null;
+  if (keepUndo && Array.isArray(raw.undo) && raw.version === 3) out.undo = raw.undo.slice(-UNDO_LIMIT);
+  return out;
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) return normalize(JSON.parse(raw), true);
+  } catch (err) {
+    console.warn('Could not load saved data', err);
+  }
+  return defaultState();
+}
+
+const STORAGE_OK = (() => {
+  try {
+    const t = STORE_KEY + '.probe';
+    localStorage.setItem(t, '1');
+    localStorage.removeItem(t);
+    return true;
+  } catch (_) {
+    return false;
+  }
+})();
+
+let S = load();
+let saveWarned = false;
+
+// Freeze the clock when the last slot is filled; unfreeze if a slot is emptied again.
+function syncFinished() {
+  const list = Object.values(S.entries);
+  if (list.length >= totalSlots() && list.length) {
+    if (!S.finishedAt) S.finishedAt = Math.max(...list.map((e) => e.ts));
+  } else {
+    S.finishedAt = null;
+  }
+}
+
+function save() {
+  syncFinished();
+  if (!STORAGE_OK) return; // banner explains; data stays in memory
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(S));
+  } catch (err) {
+    if (!saveWarned) { saveWarned = true; toast('⚠ Save failed — export a JSON backup now'); }
+  }
+}
+
+/* Apply a set of slot changes as one undoable step. ops: [{key, next|null}] */
+function commit(ops, label) {
+  const changes = ops.map(({ key }) => ({ key, prev: S.entries[key] || null }));
+  for (const { key, next } of ops) {
+    if (next) S.entries[key] = next;
+    else delete S.entries[key];
+  }
+  S.undo.push({ changes, sel: { ...S.sel }, label });
+  if (S.undo.length > UNDO_LIMIT) S.undo.splice(0, S.undo.length - UNDO_LIMIT);
+  save();
+}
+
+function undo() {
+  const rec = S.undo.pop();
+  if (!rec) { toast('Nothing to undo'); return; }
+  for (const { key, prev } of [...rec.changes].reverse()) {
+    if (prev) S.entries[key] = prev;
+    else delete S.entries[key];
+  }
+  if (rec.sel) S.sel = { ...rec.sel };
+  save();
+  buzz(15);
+  toast('Undid: ' + rec.label);
+  renderAll();
+}
+
+/* ---------------- stats ---------------- */
+
+function computeStats() {
+  const stats = S.molds.map((mold, m) => ({
+    m, mold,
+    total: 0, n: 0, first: 0, second: 0, spitsLogged: 0, cleanLogged: 0,
+    byDist: Object.fromEntries(DISTS.map((d) => [d, 0])),
+    nByDist: Object.fromEntries(DISTS.map((d) => [d, 0])),
+    firstByDist: Object.fromEntries(DISTS.map((d) => [d, 0])),
+  }));
+  for (const e of Object.values(S.entries)) {
+    const s = stats[e.m];
+    if (!s) continue;
+    const p = pairPts(e);
+    s.total += p; s.n += 1;
+    s.byDist[e.d] += p; s.nByDist[e.d] += 1;
+    if (e.p1) { s.first += 1; s.firstByDist[e.d] += 1; }
+    if (e.p2) s.second += 1;
+    if (e.spit) s.spitsLogged += 1;
+    if (e.clean) s.cleanLogged += 1;
+  }
+  for (const s of stats) {
+    const f = S.feel[s.m];
+    s.spits = s.spitsLogged + (f.extraSpits || 0);
+    s.cleanRating = f.clean;
+    s.matched = f.matched;
+  }
+  const ranked = [...stats].sort((a, b) =>
+    b.total - a.total ||
+    b.first - a.first ||
+    (b.cleanRating || 0) - (a.cleanRating || 0) ||
+    a.spits - b.spits ||
+    a.m - b.m);
+  ranked.forEach((s, i) => { s.rank = i + 1; });
+  return { stats, ranked };
+}
+
+/* ---------------- overall totals (all discs combined) ---------------- */
+
+// Sum per-disc summary records (current-test stats or saved history records).
+// 2nd-putt makes per distance are derived: points = 2 × 1st makes + 2nd makes.
+function overallFrom(recs) {
+  const t = { n: 0, first: 0, second: 0, pts: 0, spits: 0, byD: {} };
+  DISTS.forEach((d) => { t.byD[d] = { n: 0, first: 0, second: 0 }; });
+  for (const r of recs) {
+    t.n += r.n; t.first += r.first; t.second += r.second; t.pts += r.total; t.spits += r.spits || 0;
+    for (const d of DISTS) {
+      t.byD[d].n += r.nByDist[d];
+      t.byD[d].first += r.firstByDist[d];
+      t.byD[d].second += r.byDist[d] - 2 * r.firstByDist[d];
+    }
+  }
+  t.putts = t.n * 2;
+  t.made = t.first + t.second;
+  return t;
+}
+
+// Extras that need individual entries (current test only).
+function entryExtras() {
+  const list = Object.values(S.entries).sort((a, b) => a.ts - b.ts);
+  let both = 0, none = 0, firstMiss = 0, comeback = 0, firstMade = 0, followUp = 0, run = 0, best = 0;
+  for (const e of list) {
+    if (e.p1 && e.p2) both++;
+    if (!e.p1 && !e.p2) none++;
+    if (e.p1) { firstMade++; if (e.p2) followUp++; } else { firstMiss++; if (e.p2) comeback++; }
+    for (const made of [e.p1, e.p2]) { run = made ? run + 1 : 0; best = Math.max(best, run); }
+  }
+  return { pairs: list.length, both, none, firstMiss, comeback, firstMade, followUp, bestStreak: best, current: run };
+}
+
+const stat = (label, value, sub = '') => `<div class="stat"><span>${label}</span><b>${value}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+
+function totalsCard(t, x, extraStats = '') {
+  if (!t.n) return '<p class="fine">Nothing logged yet.</p>';
+  return `
+  <div class="totals">
+    <div class="totals-hero">
+      <b>${pct(t.made, t.putts)}</b>
+      <span>of putts made</span>
+      <small>${t.made} of ${t.putts} putts · ${t.n} pairs</small>
+    </div>
+    <div class="stat-grid">
+      ${stat('1st putt', pct(t.first, t.n), `${t.first}/${t.n}`)}
+      ${stat('2nd putt', pct(t.second, t.n), `${t.second}/${t.n}`)}
+      ${stat('Points', pct(t.pts, t.n * 3), `${t.pts}/${t.n * 3}`)}
+      ${x ? stat('Both made', pct(x.both, x.pairs), `${x.both} pairs`) : ''}
+      ${x ? stat('Missed both', pct(x.none, x.pairs), `${x.none} pairs`) : ''}
+      ${x ? stat('Comeback', pct(x.comeback, x.firstMiss), `2nd made after 1st miss · ${x.comeback}/${x.firstMiss}`) : ''}
+      ${x ? stat('Longest streak', x.bestStreak, `made in a row · now ${x.current}`) : ''}
+      ${stat('Spit-outs', t.spits)}
+      ${extraStats}
+    </div>
+    <div class="card-splits">${DISTS.map((d) => {
+      const b = t.byD[d];
+      return `<div class="split"><span>${d} ft</span>${pct(b.first + b.second, b.n * 2)}<span>1st ${pct(b.first, b.n)}</span></div>`;
+    }).join('')}</div>
+    <p class="fine">Distance boxes: % of all putts made, then 1st-putt %.</p>
+  </div>`;
+}
+
+/* ---------------- entry view ---------------- */
+
+const draft = { spit: false, note: '', noteOpen: false };
+
+function selectedEntry() {
+  return S.entries[slotKey(S.sel.m, S.sel.d, S.sel.c)] || null;
+}
+
+function logOutcome(p1, p2) {
+  const { m, d, c } = S.sel;
+  const key = slotKey(m, d, c);
+  const replaced = !!S.entries[key];
+  const entry = { m, d, c, p1, p2, spit: draft.spit, clean: false, note: draft.note.trim(), ts: Date.now() };
+  const p = pairPts(entry);
+  const label = `${S.molds[m].short} ${d}ft R${c} ${OUTCOME_LABEL[p]}`;
+  commit([{ key, next: entry }], label);
+
+  draft.spit = false; draft.note = ''; draft.noteOpen = false;
+  $('noteInput').value = '';
+  buzz(p ? 30 : [20, 40, 20]);
+
+  let msg = label + (replaced ? ' — replaced' : '');
+  const done = Object.keys(S.entries).length;
+  if (done === totalSlots() && !replaced) msg = `🏁 All ${totalSlots()} logged! Save: Settings → New test`;
+  if (S.settings.autoAdvance) advance();
+  toast(msg);
+  renderAll();
+}
+
+function renderEntry() {
+  const { m, d, c } = S.sel;
+  const entries = S.entries;
+  const n = S.molds.length;
+
+  // disc selector: one row up to 5 discs, two rows above that
+  const cols = n <= 5 ? n : Math.ceil(n / 2);
+  $('moldSel').style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  $('moldSel').innerHTML = S.molds.map((mo, i) => {
+    let k = 0;
+    for (const dd of DISTS) for (const cc of cycles()) if (entries[slotKey(i, dd, cc)]) k++;
+    return `<button role="radio" aria-checked="${i === m}" data-m="${i}">${esc(mo.short)}<span class="sub">${k}/${firstMax()}</span></button>`;
+  }).join('');
+
+  $('distSel').innerHTML = DISTS.map((dd) => {
+    const k = cycles().filter((cc) => entries[slotKey(m, dd, cc)]).length;
+    return `<button role="radio" aria-checked="${dd === d}" data-d="${dd}">${dd}<span class="sub">ft · ${k}/${rounds()}</span></button>`;
+  }).join('');
+
+  $('cycleSel').style.gridTemplateColumns = `repeat(${rounds()}, 1fr)`;
+  $('cycleSel').innerHTML = cycles().map((cc) => {
+    const e = entries[slotKey(m, d, cc)];
+    return `<button role="radio" aria-checked="${cc === c}" data-c="${cc}" class="${e ? 'filled' : ''}">R${cc}<span class="sub">${e ? 'done' : '—'}</span></button>`;
+  }).join('');
+
+  const cur = selectedEntry();
+  const moldTotal = Object.values(entries).filter((e) => e.m === m).reduce((a, e) => a + pairPts(e), 0);
+  $('slotStatus').innerHTML = cur
+    ? `<span class="warn">Logged: ${OUTCOME_LABEL[pairPts(cur)]}</span> · tap to replace · ${esc(S.molds[m].short)} ${moldTotal}/${maxTotal()}`
+    : `<b>${esc(S.molds[m].name)}</b> · ${d} ft · Round ${c} · ${moldTotal}/${maxTotal()} pts`;
+  $('stationOrder').innerHTML = `${d} ft, round ${c} order: ` +
+    moldsAt(d, c).map((i) => (i === m ? `<b>${esc(S.molds[i].short)}</b>` : esc(S.molds[i].short))).join(' → ');
+
+  let html = '<div></div>' + DISTS.map((dd) => `<div class="sg-head">${dd} ft</div>`).join('');
+  S.molds.forEach((mo, i) => {
+    html += `<div class="sg-name ${i === m ? 'cur' : ''}">${esc(mo.short)}</div>`;
+    for (const dd of DISTS) {
+      html += `<div class="sg-cells" style="grid-template-columns: repeat(${rounds()}, 1fr)">`;
+      for (const cc of cycles()) {
+        const e = entries[slotKey(i, dd, cc)];
+        const isCur = i === m && dd === d && cc === c;
+        html += `<button class="cell${isCur ? ' cur' : ''}" ${e ? `data-p="${pairPts(e)}"` : ''} data-m="${i}" data-d="${dd}" data-c="${cc}" aria-label="${esc(mo.short)} ${dd} ft round ${cc}${e ? ': ' + OUTCOME_LABEL[pairPts(e)] : ': empty'}"></button>`;
+      }
+      html += '</div>';
+    }
+  });
+  $('slotGrid').innerHTML = html;
+
+  $('flagSpit').setAttribute('aria-pressed', draft.spit);
+  $('flagNote').setAttribute('aria-pressed', draft.noteOpen || !!draft.note);
+  $('noteInput').classList.toggle('hidden', !draft.noteOpen);
+
+  $('undoBtn').disabled = S.undo.length === 0;
+  $('autoAdv').checked = S.settings.autoAdvance;
+  $('wakeLock').checked = S.settings.wake;
+  renderWakeStatus();
+  renderRoundsSwitch();
+  tickTimer();
+
+  const done = Object.keys(entries).length;
+  const t = overallFrom(computeStats().stats);
+  $('entryStats').innerHTML = `<b>${done}/${totalSlots()}</b> pairs · ` +
+    (t.n ? `<b>${pct(t.made, t.putts)}</b> made <small>(${t.made}/${t.putts})</small> · 1st <b>${pct(t.first, t.n)}</b>` : 'no putts logged yet');
+  const pill = $('progressPill');
+  pill.textContent = `${done} / ${totalSlots()}`;
+  pill.classList.toggle('done', done === totalSlots());
+}
+
+/* ---------------- standings view ---------------- */
+
+function renderStandings() {
+  const { stats, ranked } = computeStats();
+  const start = firstScoreTs();
+  const last = Math.max(0, ...Object.values(S.entries).map((e) => e.ts));
+  const n = Object.keys(S.entries).length;
+  const time = start ? stat(S.finishedAt ? 'Time (finished)' : 'Time', fmtDuration((S.finishedAt || Date.now()) - start), n > 1 ? `${Math.round((last - start) / 1000 / (n - 1))} s per pair` : '') : '';
+  $('myTotals').innerHTML = totalsCard(overallFrom(stats), entryExtras(), time);
+
+  $('leaderboard').innerHTML = ranked.map((s) => `
+    <div class="card ${s.rank === 1 && s.n ? 'first' : ''}">
+      <div class="rank">${s.rank}</div>
+      <div class="card-name">${esc(s.mold.name)}</div>
+      <div class="card-score">${s.total}<small>/${maxTotal()}</small></div>
+      <div class="card-meta">1st-putt ${s.first}/${firstMax()} · ${pct(s.first, s.n)} · 2nd ${s.second} · Total ${pct(s.total, s.n * 3)}${s.n < firstMax() ? ` · <i>${s.n}/${firstMax()} logged, % of logged</i>` : ''}</div>
+      <div class="card-splits">${DISTS.map((d) => `<div class="split"><span>${d} ft</span>${s.byDist[d]}/${maxPerDist()}</div>`).join('')}</div>
+    </div>`).join('');
+
+  $('distLegend').innerHTML = DISTS.map((d, i) => `<span><i style="background:${DIST_COLORS[i]}"></i>${d} ft</span>`).join('');
+  $('chartTotal').innerHTML = stackedChart(ranked);
+  $('chartFirst').innerHTML = firstPctChart(ranked);
+
+  const head = ['Disc', ...DISTS.map((d) => d + ' ft'), 'Total', 'Total %', `1st /${firstMax()}`, '1st %', '2nd', 'Spits', 'Clean'];
+  $('standTable').innerHTML =
+    `<thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>` +
+    ranked.map((s) => `<tr>
+      <td>${s.rank}. ${esc(s.mold.short)}</td>
+      ${DISTS.map((d) => `<td>${s.byDist[d]}</td>`).join('')}
+      <td><b>${s.total}</b></td>
+      <td>${pct(s.total, s.n * 3)}</td>
+      <td>${s.first}</td>
+      <td>${pct(s.first, s.n)}</td>
+      <td>${s.second}</td>
+      <td>${s.spits}</td>
+      <td>${s.cleanRating || '–'}</td>
+    </tr>`).join('') + '</tbody>';
+}
+
+const CH = { w: 360, label: 66, right: 44, row: 30, bar: 20, top: 6, axis: 18 };
+
+function stackedChart(ranked) {
+  const plotW = CH.w - CH.label - CH.right;
+  const x = (v) => (v / maxTotal()) * plotW;
+  const h = CH.top + ranked.length * CH.row + CH.axis;
+  let svg = `<svg viewBox="0 0 ${CH.w} ${h}" xmlns="http://www.w3.org/2000/svg">`;
+  for (const t of [0, 0.25, 0.5, 0.75, 1].map((f) => f * maxTotal())) {
+    const gx = CH.label + x(t);
+    svg += `<line class="grid" x1="${gx}" x2="${gx}" y1="${CH.top}" y2="${h - CH.axis}"/>`;
+    svg += `<text class="muted" x="${gx}" y="${h - 4}" text-anchor="middle">${t}</text>`;
+  }
+  ranked.forEach((s, i) => {
+    const y = CH.top + i * CH.row + (CH.row - CH.bar) / 2;
+    svg += `<text x="${CH.label - 6}" y="${y + CH.bar / 2 + 4}" text-anchor="end">${esc(s.mold.short)}</text>`;
+    let cx = CH.label;
+    const segs = DISTS.map((d, di) => ({ d, di, v: s.byDist[d] })).filter((g) => g.v > 0);
+    segs.forEach((g, gi) => {
+      const full = x(g.v);
+      const w = gi < segs.length - 1 ? Math.max(full - 2, 1) : full; // 2px surface gap between segments
+      svg += `<rect x="${cx}" y="${y}" width="${w}" height="${CH.bar}" rx="3" fill="${DIST_COLORS[g.di]}"/>`;
+      cx += full;
+    });
+    svg += `<text x="${cx + 6}" y="${y + CH.bar / 2 + 4}">${s.total}</text>`;
+    const tip = `<b>${esc(s.mold.name)}</b><br>${DISTS.map((d) => `${d} ft: ${s.byDist[d]}/${maxPerDist()}`).join('<br>')}<br>Total: ${s.total}/${maxTotal()}`;
+    svg += `<rect class="hit" x="0" y="${CH.top + i * CH.row}" width="${CH.w}" height="${CH.row}" data-tip="${esc(tip)}"/>`;
+  });
+  return svg + '</svg>';
+}
+
+function firstPctChart(ranked) {
+  const plotW = CH.w - CH.label - CH.right - 30;
+  const x = (v) => v * plotW;
+  const h = CH.top + ranked.length * CH.row + CH.axis;
+  let svg = `<svg viewBox="0 0 ${CH.w} ${h}" xmlns="http://www.w3.org/2000/svg">`;
+  for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+    const gx = CH.label + x(t);
+    svg += `<line class="grid" x1="${gx}" x2="${gx}" y1="${CH.top}" y2="${h - CH.axis}"/>`;
+    svg += `<text class="muted" x="${gx}" y="${h - 4}" text-anchor="middle">${t * 100}%</text>`;
+  }
+  ranked.forEach((s, i) => {
+    const y = CH.top + i * CH.row + (CH.row - CH.bar) / 2;
+    const v = s.n ? s.first / s.n : 0;
+    svg += `<text x="${CH.label - 6}" y="${y + CH.bar / 2 + 4}" text-anchor="end">${esc(s.mold.short)}</text>`;
+    if (v > 0) svg += `<rect x="${CH.label}" y="${y}" width="${x(v)}" height="${CH.bar}" rx="3" fill="#338ced"/>`;
+    svg += `<text x="${CH.label + x(v) + 6}" y="${y + CH.bar / 2 + 4}">${pct(s.first, s.n)} <tspan class="muted">${s.first}/${s.n}</tspan></text>`;
+    const tip = `<b>${esc(s.mold.name)}</b><br>1st-putt makes: ${s.first} of ${s.n} logged<br>` +
+      DISTS.map((d) => `${d} ft: ${s.firstByDist[d]}/${s.nByDist[d]}`).join('<br>');
+    svg += `<rect class="hit" x="0" y="${CH.top + i * CH.row}" width="${CH.w}" height="${CH.row}" data-tip="${esc(tip)}"/>`;
+  });
+  return svg + '</svg>';
+}
+
+function setupChartTips() {
+  const tip = $('chartTip');
+  const show = (ev) => {
+    const t = ev.target.closest('[data-tip]');
+    if (!t) { tip.hidden = true; return; }
+    tip.innerHTML = t.getAttribute('data-tip');
+    tip.hidden = false;
+    const r = tip.getBoundingClientRect();
+    const left = Math.min(Math.max(8, ev.clientX - r.width / 2), window.innerWidth - r.width - 8);
+    const top = ev.clientY - r.height - 14 < 8 ? ev.clientY + 18 : ev.clientY - r.height - 14;
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+  };
+  for (const id of ['chartTotal', 'chartFirst', 'chartTrend']) {
+    const el = $(id);
+    el.addEventListener('pointerdown', show);
+    el.addEventListener('pointermove', (ev) => { if (ev.pointerType === 'mouse') show(ev); });
+    // touch fires pointerleave on lift, so only a mouse hides on leave; taps elsewhere hide it
+    el.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') tip.hidden = true; });
+  }
+  document.addEventListener('scroll', () => { tip.hidden = true; }, { passive: true });
+  document.addEventListener('pointerdown', (ev) => { if (!ev.target.closest('.chart')) tip.hidden = true; });
+}
+
+/* ---------------- history (longitudinal) ---------------- */
+
+const fmtDate = (ts) => new Date(ts).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+const fmtShort = (ts) => new Date(ts).toLocaleDateString([], { month: 'numeric', day: 'numeric' });
+
+// Snapshot of the current test in the same shape as a saved history record.
+function summarizeCurrent(label) {
+  const { stats } = computeStats();
+  const ts = Object.values(S.entries).map((e) => e.ts);
+  return {
+    id: S.testId,
+    label,
+    start: ts.length ? Math.min(...ts) : Date.now(),
+    end: S.finishedAt || (ts.length ? Math.max(...ts) : Date.now()),
+    n: ts.length,
+    rounds: rounds(),
+    slots: totalSlots(),
+    molds: stats.map((st) => ({
+      name: st.mold.name, short: st.mold.short,
+      total: st.total, n: st.n, first: st.first, second: st.second,
+      spits: st.spits, cleanTagged: st.cleanLogged,
+      byDist: { ...st.byDist }, nByDist: { ...st.nByDist }, firstByDist: { ...st.firstByDist },
+      clean: st.cleanRating, matched: st.matched, notes: S.feel[st.m].notes,
+      rank: st.rank,
+    })),
+  };
+}
+
+function archiveCurrent(label) {
+  const rec = summarizeCurrent(label);
+  const i = S.history.findIndex((h) => h.id === rec.id);
+  if (i >= 0) S.history[i] = rec;
+  else S.history.push(rec);
+  S.history.sort((a, b) => a.start - b.start);
+}
+
+function trendSessions() {
+  const list = S.history.map((h) => ({ ...h }));
+  if (S.settings.includeCurrent && Object.keys(S.entries).length && !S.history.some((h) => h.id === S.testId)) {
+    list.push({ ...summarizeCurrent('Current test'), current: true });
+  }
+  return list;
+}
+
+// Every disc that appears in the current list or in any shown test, with a fixed
+// color each: current discs first (in list order), then retired ones.
+function trendEntities(sessions) {
+  const ents = [];
+  const add = (name, short) => {
+    if (!ents.some((e) => e.name === name)) ents.push({ name, short: short || autoShort(name) });
+  };
+  S.molds.forEach((m) => add(m.name, m.short));
+  sessions.forEach((h) => h.molds.forEach((r) => add(r.name, r.short)));
+  ents.forEach((e, i) => { e.i = i; e.color = i < PALETTE.length ? PALETTE[i] : OTHER_COLOR; });
+  return ents;
+}
+
+const shortFor = (name) => (S.molds.find((m) => m.name === name) || {}).short || autoShort(name);
+
+function sessionMetric(rec, metric) {
+  if (!rec || !rec.n) return null;
+  if (metric === 'total') return (rec.total / (rec.n * 3)) * NORM_TOTAL; // scaled to a full test's 60
+  if (metric === 'first') return (rec.first / rec.n) * 100;
+  const d = Number(metric.slice(1));
+  return rec.nByDist[d] ? (rec.byDist[d] / (rec.nByDist[d] * 3)) * 100 : null;
+}
+
+function allTimeStats(sessions, ents) {
+  const rows = ents.map((ent) => {
+    const recs = sessions.map((h) => h.molds.find((x) => x.name === ent.name)).map((r) => (r && r.n ? r : null));
+    const played = recs.filter(Boolean);
+    const scores = played.map((r) => sessionMetric(r, 'total'));
+    const sum = (k) => played.reduce((a, r) => a + r[k], 0);
+    const n = sum('n');
+    const avg = scores.length ? scores.reduce((a, v) => a + v, 0) / scores.length : null;
+    const sd = scores.length > 1 ? Math.sqrt(scores.reduce((a, v) => a + (v - avg) ** 2, 0) / (scores.length - 1)) : null;
+    let slope = null; // least-squares slope of score over test number = points gained per test
+    const pts = recs.map((r, i) => (r ? [i, sessionMetric(r, 'total')] : null)).filter(Boolean);
+    if (pts.length > 1) {
+      const mx = pts.reduce((a, q) => a + q[0], 0) / pts.length;
+      const my = pts.reduce((a, q) => a + q[1], 0) / pts.length;
+      const den = pts.reduce((a, q) => a + (q[0] - mx) ** 2, 0);
+      slope = den ? pts.reduce((a, q) => a + (q[0] - mx) * (q[1] - my), 0) / den : 0;
+    }
+    const last3 = scores.slice(-3);
+    const distPct = Object.fromEntries(DISTS.map((d) => {
+      const nd = played.reduce((a, r) => a + r.nByDist[d], 0);
+      const pd = played.reduce((a, r) => a + r.byDist[d], 0);
+      const fd = played.reduce((a, r) => a + r.firstByDist[d], 0);
+      return [d, { pts: nd ? pd / (nd * 3) : null, first: nd ? fd / nd : null }];
+    }));
+    const cleans = played.map((r) => r.clean).filter(Boolean);
+    return {
+      ent,
+      tests: played.length,
+      wins: played.filter((r) => r.rank === 1).length,
+      avgRank: played.length ? played.reduce((a, r) => a + r.rank, 0) / played.length : null,
+      avg, sd, slope,
+      best: scores.length ? Math.max(...scores) : null,
+      worst: scores.length ? Math.min(...scores) : null,
+      last3: last3.length ? last3.reduce((a, v) => a + v, 0) / last3.length : null,
+      firstPct: n ? sum('first') / n : null,
+      clean: cleans.length ? cleans.reduce((a, v) => a + v, 0) / cleans.length : null,
+      distPct,
+    };
+  }).filter((r) => r.tests > 0);
+  const ranked = [...rows].sort((a, b) =>
+    (b.avg ?? -1) - (a.avg ?? -1) || (b.firstPct ?? -1) - (a.firstPct ?? -1) || b.wins - a.wins || a.ent.i - b.ent.i);
+  ranked.forEach((r, i) => { r.rank = i + 1; });
+  return ranked;
+}
+
+const f1 = (v) => (v === null || v === undefined ? '–' : v.toFixed(1));
+const p0 = (v) => (v === null || v === undefined ? '–' : Math.round(v * 100) + '%');
+
+function renderTrends() {
+  const sessions = trendSessions();
+  $('incCurrent').checked = S.settings.includeCurrent;
+  const saved = S.history.length;
+  const pairs = sessions.reduce((a, h) => a + h.n, 0);
+  $('trendSummary').textContent = sessions.length
+    ? `${saved} saved test${saved === 1 ? '' : 's'}${sessions.some((h) => h.current) ? ' + current' : ''} · ${pairs} pairs (${pairs * 2} putts) · ${fmtDate(sessions[0].start)} – ${fmtDate(sessions[sessions.length - 1].end)}`
+    : 'No tests yet. When a test is finished, use Settings → "New test" to save it here; each saved test adds a point to these trends.';
+
+  const ents = trendEntities(sessions);
+  const ranked = allTimeStats(sessions, ents);
+
+  const all = overallFrom(sessions.flatMap((h) => h.molds));
+  const perTest = sessions.map((h) => { const o = overallFrom(h.molds); return { h, v: o.putts ? o.made / o.putts : null }; }).filter((q) => q.v !== null);
+  let extra = '';
+  if (perTest.length) {
+    const vals = perTest.map((q) => q.v);
+    const bestT = perTest.reduce((a, q) => (q.v > a.v ? q : a));
+    const last = perTest[perTest.length - 1];
+    extra += stat('Tests', perTest.length, `${all.putts} putts total`);
+    extra += stat('Best test', p0(bestT.v), esc(bestT.h.label || fmtDate(bestT.h.start)));
+    extra += stat('Latest test', p0(last.v), last.h.current ? 'current, unsaved' : esc(last.h.label || fmtDate(last.h.start)));
+    if (vals.length > 1) {
+      const avg = vals.reduce((a, v) => a + v, 0) / vals.length;
+      extra += stat('Latest vs avg', `${last.v >= avg ? '▲ +' : '▼ '}${Math.round((last.v - avg) * 100)}%`, `your avg is ${p0(avg)} per test`);
+    }
+  }
+  $('myAllTime').innerHTML = sessions.length ? totalsCard(all, null, extra) : '';
+  $('allTimeCards').innerHTML = ranked.map((r) => {
+    const trend = r.slope === null ? '' : ` · Trend ${r.slope >= 0 ? '▲ +' : '▼ '}${r.slope.toFixed(1)}/test`;
+    return `
+    <div class="card ${r.rank === 1 ? 'first' : ''}">
+      <div class="rank">${r.rank}</div>
+      <div class="card-name"><i class="chip" style="background:${r.ent.color}"></i>${esc(r.ent.name)}</div>
+      <div class="card-score">${f1(r.avg)}<small> avg</small></div>
+      <div class="card-meta">${r.tests} test${r.tests === 1 ? '' : 's'} · ${r.wins} win${r.wins === 1 ? '' : 's'} · avg rank ${f1(r.avgRank)} · 1st-putt ${p0(r.firstPct)}</div>
+      <div class="card-meta wide">Best ${f1(r.best)} · Worst ${f1(r.worst)} · Last 3 ${f1(r.last3)} · ±${f1(r.sd)}${trend}</div>
+      <div class="card-splits">${DISTS.map((d) => `<div class="split"><span>${d} ft</span>${p0(r.distPct[d].pts)}<span>1st ${p0(r.distPct[d].first)}</span></div>`).join('')}</div>
+    </div>`;
+  }).join('');
+
+  $('bestByDist').innerHTML = ranked.length ? DISTS.map((d) => {
+    const best = (key) => [...ranked].filter((r) => r.distPct[d][key] !== null)
+      .sort((a, b) => b.distPct[d][key] - a.distPct[d][key])[0];
+    const bp = best('pts'), bf = best('first');
+    return `<div class="split"><span>${d} ft</span>${bp ? esc(bp.ent.short) + ' ' + p0(bp.distPct[d].pts) : '–'}<span>1st: ${bf ? esc(bf.ent.short) + ' ' + p0(bf.distPct[d].first) : '–'}</span></div>`;
+  }).join('') : '';
+
+  const metric = $('trendMetric').value;
+  const shown = metric === 'me'
+    ? [{ name: '__me', short: 'All discs (you)', color: '#f2f4f7' }]
+    : ents.filter((e) => ranked.some((r) => r.ent === e));
+  $('trendLegend').innerHTML = shown.map((e) => `<span><i style="background:${e.color}"></i>${esc(e.short)}</span>`).join('');
+  $('chartTrend').innerHTML = sessions.length ? trendChart(sessions, shown, metric) : '<p class="fine">Nothing to chart yet.</p>';
+
+  $('sessionList').innerHTML = [...S.history].reverse().map((h) => {
+    const order = [...h.molds].sort((a, b) => a.rank - b.rank);
+    const w = order[0];
+    const sn = (r) => esc(r.short || shortFor(r.name));
+    return `<li><details class="session">
+      <summary>
+        <span class="log-main">${esc(h.label || fmtDate(h.start))}</span>
+        <span class="log-sub">${fmtDate(h.start)} · ${h.n}/${h.slots}${h.n < h.slots ? ' (partial)' : ''} · You ${(() => { const o = overallFrom(h.molds); return pct(o.made, o.putts); })()} made · Winner ${w ? sn(w) + ' ' + w.total + '/' + (DISTS.length * h.rounds * 3) : '–'}${h.rounds === QUICK_ROUNDS ? ' · Quick' : ''}${h.end > h.start ? ' · ' + fmtDuration(h.end - h.start) : ''}</span>
+      </summary>
+      <table class="stand-table">
+        <thead><tr><th>Disc</th>${DISTS.map((d) => `<th>${d}</th>`).join('')}<th>Total</th><th>1st</th><th>Clean</th></tr></thead>
+        <tbody>${order.map((r) => `<tr><td>${r.rank}. ${sn(r)}</td>${DISTS.map((d) => `<td>${r.byDist[d]}</td>`).join('')}<td><b>${r.total}</b></td><td>${r.first}/${r.n}</td><td>${r.clean || '–'}</td></tr>`).join('')}</tbody>
+      </table>
+      <div class="dlg-actions">
+        <button class="btn" data-act="rename" data-id="${esc(h.id)}">Rename</button>
+        <span class="spacer"></span>
+        <button class="btn danger" data-act="delete" data-id="${esc(h.id)}">Delete test</button>
+      </div>
+    </details></li>`;
+  }).join('') || '<li class="fine">No saved tests yet.</li>';
+}
+
+function trendValue(h, ent, metric) {
+  if (metric === 'me') {
+    const o = overallFrom(h.molds);
+    return o.putts ? (o.made / o.putts) * 100 : null;
+  }
+  return sessionMetric(h.molds.find((x) => x.name === ent.name), metric);
+}
+
+function trendChart(sessions, ents, metric) {
+  const W = 360, H = 210, L = 34, R = 12, T = 10, B = 28;
+  const isPts = metric === 'total';
+  const yMax = isPts ? NORM_TOTAL : 100;
+  const ticks = isPts ? [0, 15, 30, 45, 60] : [0, 25, 50, 75, 100];
+  const n = sessions.length;
+  const xAt = (i) => (n === 1 ? L + (W - L - R) / 2 : L + (i * (W - L - R)) / (n - 1));
+  const yAt = (v) => T + (1 - v / yMax) * (H - T - B);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  for (const t of ticks) {
+    svg += `<line class="grid" x1="${L}" x2="${W - R}" y1="${yAt(t)}" y2="${yAt(t)}"/>`;
+    svg += `<text class="muted" x="${L - 5}" y="${yAt(t) + 4}" text-anchor="end">${t}${isPts ? '' : '%'}</text>`;
+  }
+  const every = Math.ceil(n / 6);
+  sessions.forEach((h, i) => {
+    if (i % every === 0 || i === n - 1) {
+      const anchor = n > 1 && i === 0 ? 'start' : n > 1 && i === n - 1 ? 'end' : 'middle';
+      svg += `<text class="muted" x="${xAt(i)}" y="${H - 8}" text-anchor="${anchor}">${h.current ? 'Now' : fmtShort(h.start)}</text>`;
+    }
+  });
+  for (const ent of ents) {
+    const pts = sessions.map((h, i) => {
+      const v = trendValue(h, ent, metric);
+      return v === null ? null : [xAt(i), yAt(v)];
+    });
+    let d = '';
+    pts.forEach((q, i) => { if (q) d += `${d && pts[i - 1] ? 'L' : 'M'}${q[0].toFixed(1)},${q[1].toFixed(1)}`; });
+    if (d) svg += `<path d="${d}" fill="none" stroke="${ent.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    for (const q of pts) if (q) svg += `<circle cx="${q[0]}" cy="${q[1]}" r="4" fill="${ent.color}" stroke="#1c1f24" stroke-width="2"/>`;
+  }
+  const colW = n === 1 ? W - L - R : (W - L - R) / (n - 1);
+  sessions.forEach((h, i) => {
+    const vals = ents.map((ent) => ({ ent, v: trendValue(h, ent, metric) }))
+      .filter((x) => x.v !== null).sort((a, b) => b.v - a.v);
+    const tip = `<b>${esc(h.label || fmtDate(h.start))}</b>${h.n < h.slots ? ` <small>(${h.n}/${h.slots})</small>` : ''}<br>` +
+      vals.map((x) => `<i class="chip" style="background:${x.ent.color}"></i>${esc(x.ent.short)}: ${isPts ? x.v.toFixed(1) : Math.round(x.v) + '%'}`).join('<br>');
+    svg += `<rect class="hit" x="${xAt(i) - colW / 2}" y="0" width="${colW}" height="${H}" data-tip="${esc(tip)}"/>`;
+  });
+  return svg + '</svg>';
+}
+
+function setupTrends() {
+  $('trendMetric').addEventListener('change', renderTrends);
+  $('incCurrent').addEventListener('change', (ev) => { S.settings.includeCurrent = ev.target.checked; save(); renderTrends(); });
+  $('sessionList').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button[data-act]');
+    if (!b) return;
+    const i = S.history.findIndex((h) => h.id === b.dataset.id);
+    if (i < 0) return;
+    const h = S.history[i];
+    if (b.dataset.act === 'rename') {
+      const name = prompt('Name this test:', h.label || fmtDate(h.start));
+      if (name === null) return;
+      h.label = name.trim().slice(0, 60);
+    } else {
+      if (!confirm(`Delete "${h.label || fmtDate(h.start)}" from history? This can't be undone.`)) return;
+      S.history.splice(i, 1);
+      toast('Test removed from history');
+    }
+    save();
+    renderTrends();
+  });
+}
+
+/* ---------------- feel view ---------------- */
+
+function renderFeel() {
+  const { stats } = computeStats();
+  $('feelList').innerHTML = stats.map((s) => {
+    const f = S.feel[s.m];
+    return `
+    <div class="feel-card" data-m="${s.m}">
+      <h3>${esc(s.mold.name)} <small>#${s.rank} · ${s.total}/${maxTotal()}</small></h3>
+      <div class="feel-row"><span>Clean release</span>
+        <div class="pills">${[1, 2, 3, 4, 5].map((v) => `<button data-act="clean" data-v="${v}" aria-pressed="${f.clean === v}">${v}</button>`).join('')}</div>
+      </div>
+      <div class="feel-row"><span>Matched pair?</span>
+        <div class="pills">${['Y', 'N'].map((v) => `<button data-act="matched" data-v="${v}" aria-pressed="${f.matched === v}">${v}</button>`).join('')}</div>
+      </div>
+      <div class="feel-row"><span>Spit-outs: <b>${s.spits}</b><br><small>${s.spitsLogged} logged + extra</small></span>
+        <div class="stepper pills">
+          <button data-act="spit" data-v="-1" aria-label="Fewer extra spit-outs">−</button>
+          <b>${f.extraSpits}</b>
+          <button data-act="spit" data-v="1" aria-label="More extra spit-outs">+</button>
+        </div>
+      </div>
+      <textarea data-act="notes" placeholder="Feel notes: grip, flight, rim, how it fits the hand…">${esc(f.notes)}</textarea>
+    </div>`;
+  }).join('');
+}
+
+function setupFeel() {
+  const list = $('feelList');
+  list.addEventListener('click', (ev) => {
+    const b = ev.target.closest('button[data-act]');
+    if (!b) return;
+    const m = Number(b.closest('.feel-card').dataset.m);
+    const f = S.feel[m];
+    const v = b.dataset.v;
+    if (b.dataset.act === 'clean') f.clean = f.clean === Number(v) ? null : Number(v);
+    if (b.dataset.act === 'matched') f.matched = f.matched === v ? null : v;
+    if (b.dataset.act === 'spit') f.extraSpits = Math.max(0, f.extraSpits + Number(v));
+    save();
+    renderFeel();
+  });
+  let t;
+  list.addEventListener('input', (ev) => {
+    if (ev.target.dataset.act !== 'notes') return;
+    const m = Number(ev.target.closest('.feel-card').dataset.m);
+    S.feel[m].notes = ev.target.value;
+    clearTimeout(t);
+    t = setTimeout(save, 300);
+  });
+}
+
+/* ---------------- quick (3 rounds) / full (5 rounds) ---------------- */
+
+function setRounds(r) {
+  if (r === rounds()) return;
+  if (r < rounds()) {
+    const extra = Object.values(S.entries).filter((e) => e.c > r);
+    if (extra.length && !confirm(`Switch to Quick (${r} rounds)?\n\n${extra.length} pair${extra.length === 1 ? '' : 's'} already logged in rounds ${r + 1}–${rounds()} will be deleted.`)) {
+      renderRoundsSwitch();
+      return;
+    }
+    for (const e of extra) delete S.entries[slotKey(e.m, e.d, e.c)];
+    if (extra.length) S.undo = []; // those slots no longer exist
+  }
+  S.settings.rounds = r;
+  if (S.sel.c > r) S.sel = firstEmptyAt(S.sel.d) || firstEmpty() || { ...S.sel, c: 1 };
+  save();
+  renderAll();
+  toast(r === QUICK_ROUNDS ? `Quick mode: ${r} rounds · ${totalSlots()} pairs` : `Full mode: ${r} rounds · ${totalSlots()} pairs`);
+}
+
+function renderRoundsSwitch() {
+  document.querySelectorAll('[data-rounds]').forEach((b) => {
+    b.setAttribute('aria-checked', Number(b.dataset.rounds) === rounds());
+  });
+  document.querySelectorAll('.rounds-count').forEach((el) => {
+    const r = Number(el.dataset.for);
+    el.textContent = `${S.molds.length * DISTS.length * r} pairs`;
+  });
+}
+
+function setupRounds() {
+  document.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-rounds]');
+    if (b) setRounds(Number(b.dataset.rounds));
+  });
+}
+
+/* ---------------- session timer ---------------- */
+
+function fmtDuration(ms) {
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`;
+}
+
+// Counts up from the first score of the current test.
+function firstScoreTs() {
+  let t = Infinity;
+  for (const e of Object.values(S.entries)) if (e.ts < t) t = e.ts;
+  return t === Infinity ? null : t;
+}
+
+function tickTimer() {
+  const start = firstScoreTs();
+  const el = $('timerText');
+  const done = !!(start && S.finishedAt);
+  el.textContent = start ? (done ? '🏁 ' : '') + fmtDuration((S.finishedAt || Date.now()) - start) : '0:00';
+  $('sessionTimer').classList.toggle('idle', !start);
+  $('sessionTimer').classList.toggle('done', done);
+}
+
+/* ---------------- settings: disc list ---------------- */
+
+function entryCount(m) {
+  return Object.values(S.entries).filter((e) => e.m === m).length;
+}
+
+function renderSettings() {
+  const n = S.molds.length;
+  $('lineup').innerHTML = S.molds.map((mo, i) => `
+    <li class="lineup-row" data-i="${i}">
+      <span class="lineup-num">${i + 1}</span>
+      <span class="lineup-name">${esc(mo.name)}<small>Button: ${esc(mo.short)} · ${entryCount(i)} logged</small></span>
+      <button class="icon-btn" data-act="up" ${i === 0 ? 'disabled' : ''} aria-label="Move ${esc(mo.name)} up">▲</button>
+      <button class="icon-btn" data-act="down" ${i === n - 1 ? 'disabled' : ''} aria-label="Move ${esc(mo.name)} down">▼</button>
+      <button class="icon-btn" data-act="rename" aria-label="Rename ${esc(mo.name)}">✎</button>
+      <button class="icon-btn danger" data-act="remove" ${n <= MIN_MOLDS ? 'disabled' : ''} aria-label="Remove ${esc(mo.name)}">✕</button>
+    </li>`).join('');
+  $('addDiscForm').querySelector('button').disabled = n >= MAX_MOLDS;
+  $('lineupNote').textContent =
+    `${n} discs × 4 distances × ${rounds()} rounds = ${n * slotsPerMold()} pairs. ${MIN_MOLDS}–${MAX_MOLDS} discs. ` +
+    'List order sets the throwing order after each round\'s random lead-off disc. Changes apply to this test and carry over to new ones. Saved tests in Trends keep their own discs.';
+  $('openLogBtn').textContent = `Open entry log (${Object.keys(S.entries).length} logged) ›`;
+}
+
+// newMolds: the new list; from[i] = old index of new disc i, or -1 for a new disc.
+function applyLineup(newMolds, from) {
+  const toNew = S.molds.map((_, oi) => from.indexOf(oi));
+  const entries = {};
+  for (const e of Object.values(S.entries)) {
+    const nm = toNew[e.m];
+    if (nm >= 0) entries[slotKey(nm, e.d, e.c)] = { ...e, m: nm };
+  }
+  S.feel = from.map((oi) => (oi >= 0 ? S.feel[oi] : blankFeel()));
+  S.molds = newMolds;
+  S.entries = entries;
+  S.undo = []; // slot numbers changed, so old undo steps no longer apply
+  S.starts = randomStarts(newMolds.length);
+  const keep = toNew[S.sel.m];
+  if (keep >= 0) S.sel = { ...S.sel, m: keep };
+  else S.sel = firstEmpty() || { m: 0, d: DISTS[0], c: 1 };
+  save();
+  renderSettings();
+  renderEntry();
+}
+
+function setupSettings() {
+  $('addDiscForm').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const name = $('addName').value.trim().slice(0, 40);
+    const short = $('addShort').value.trim().slice(0, 10) || autoShort(name);
+    if (!name) return;
+    if (S.molds.length >= MAX_MOLDS) { toast(`Max ${MAX_MOLDS} discs`); return; }
+    if (S.molds.some((m) => m.name.toLowerCase() === name.toLowerCase())) { toast(`${name} is already in the list`); return; }
+    applyLineup([...S.molds, { name, short }], [...S.molds.map((_, i) => i), -1]);
+    $('addName').value = '';
+    $('addShort').value = '';
+    toast(`Added ${name} (+${slotsPerMold()} slots)`);
+  });
+
+  $('lineup').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button[data-act]');
+    if (!b) return;
+    const i = Number(b.closest('.lineup-row').dataset.i);
+    const mo = S.molds[i];
+    const idx = S.molds.map((_, k) => k);
+    if (b.dataset.act === 'up' || b.dataset.act === 'down') {
+      const j = b.dataset.act === 'up' ? i - 1 : i + 1;
+      [idx[i], idx[j]] = [idx[j], idx[i]];
+      applyLineup(idx.map((k) => S.molds[k]), idx);
+    } else if (b.dataset.act === 'remove') {
+      const k = entryCount(i);
+      const msg = k
+        ? `Remove ${mo.name} from this test?\n\nIts ${k} logged pair${k === 1 ? '' : 's'} in the CURRENT test will be deleted. Saved tests in Trends are not affected.`
+        : `Remove ${mo.name}?`;
+      if (!confirm(msg)) return;
+      idx.splice(i, 1);
+      applyLineup(idx.map((q) => S.molds[q]), idx);
+      toast(`Removed ${mo.name}`);
+    } else if (b.dataset.act === 'rename') {
+      const name = prompt('Disc name:', mo.name);
+      if (name === null || !name.trim()) return;
+      const clean = name.trim().slice(0, 40);
+      if (S.molds.some((m, k) => k !== i && m.name.toLowerCase() === clean.toLowerCase())) { toast(`${clean} is already in the list`); return; }
+      const short = prompt('Button label (10 characters max):', clean === mo.name ? mo.short : autoShort(clean));
+      if (short === null) return;
+      // carry the new name into saved history so Trends keeps treating it as the same disc
+      for (const h of S.history) for (const r of h.molds) if (r.name === mo.name) { r.name = clean; r.short = short.trim().slice(0, 10) || autoShort(clean); }
+      S.molds[i] = { name: clean, short: short.trim().slice(0, 10) || autoShort(clean) };
+      save();
+      renderSettings();
+      renderEntry();
+      toast('Renamed');
+    }
+  });
+
+  $('reshuffleBtn').addEventListener('click', () => {
+    S.starts = randomStarts(S.molds.length);
+    const next = firstEmptyAt(S.sel.d) || firstEmpty();
+    if (next) S.sel = { ...next };
+    save();
+    renderEntry();
+    toast('Starting discs reshuffled');
+  });
+
+  $('openLogBtn').addEventListener('click', () => showView('log'));
+  $('logBackBtn').addEventListener('click', () => showView('settings'));
+}
+
+/* ---------------- log view ---------------- */
+
+function renderLog() {
+  const prevM = $('fMold').value;
+  fillSelect($('fMold'), S.molds.map((m, i) => [i, m.name]), 'All discs');
+  if ([...$('fMold').options].some((o) => o.value === prevM)) $('fMold').value = prevM;
+  const fm = $('fMold').value, fd = $('fDist').value, order = $('fOrder').value;
+  const list = Object.values(S.entries)
+    .filter((e) => (fm === '' || e.m === Number(fm)) && (fd === '' || e.d === Number(fd)));
+  if (order === 'recent') list.sort((a, b) => b.ts - a.ts);
+  else list.sort((a, b) => a.m - b.m || a.d - b.d || a.c - b.c);
+
+  $('logCount').textContent = `${list.length} entr${list.length === 1 ? 'y' : 'ies'} shown · ${Object.keys(S.entries).length}/${totalSlots()} logged`;
+  $('logList').innerHTML = list.map((e) => {
+    const p = pairPts(e);
+    const bits = [`1st ${e.p1 ? '✓' : '✗'}`, `2nd ${e.p2 ? '✓' : '✗'}`];
+    if (e.spit) bits.push('Spit-out');
+    if (e.note) bits.push('“' + esc(e.note) + '”');
+    bits.push(new Date(e.ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+    return `<li><button class="log-item" data-key="${slotKey(e.m, e.d, e.c)}">
+      <span class="log-pts" data-p="${p}">${p}</span>
+      <span class="log-main">${esc(S.molds[e.m].short)} · ${e.d} ft · R${e.c}</span>
+      <span class="log-edit">Edit</span>
+      <span class="log-sub">${bits.join(' · ')}</span>
+    </button></li>`;
+  }).join('') || '<li class="fine">No entries yet.</li>';
+}
+
+let editingKey = null;
+
+function openEdit(key) {
+  const e = S.entries[key];
+  if (!e) return;
+  editingKey = key;
+  fillSelect($('eMold'), S.molds.map((m, i) => [i, m.name]));
+  fillSelect($('eCycle'), cycles().map((c) => [c, 'Round ' + c]));
+  $('eMold').value = e.m;
+  $('eDist').value = e.d;
+  $('eCycle').value = e.c;
+  $('eP1').checked = e.p1;
+  $('eP2').checked = e.p2;
+  $('eSpit').checked = e.spit;
+  $('eNote').value = e.note;
+  $('editDlg').showModal();
+}
+
+function saveEdit() {
+  const old = S.entries[editingKey];
+  if (!old) { $('editDlg').close(); return; }
+  const next = {
+    ...old,
+    m: Number($('eMold').value), d: Number($('eDist').value), c: Number($('eCycle').value),
+    p1: $('eP1').checked, p2: $('eP2').checked,
+    spit: $('eSpit').checked,
+    note: $('eNote').value.trim(),
+  };
+  const newKey = slotKey(next.m, next.d, next.c);
+  const label = `edit ${S.molds[next.m].short} ${next.d}ft R${next.c}`;
+  if (newKey !== editingKey) {
+    if (S.entries[newKey] && !confirm(`${S.molds[next.m].short} ${next.d} ft round ${next.c} already has an entry. Overwrite it?`)) return;
+    commit([{ key: editingKey, next: null }, { key: newKey, next }], label);
+  } else {
+    commit([{ key: newKey, next }], label);
+  }
+  $('editDlg').close();
+  toast('Saved ' + label.replace('edit ', ''));
+  renderAll();
+}
+
+function deleteEdit() {
+  const e = S.entries[editingKey];
+  if (!e) return;
+  if (!confirm(`Delete ${S.molds[e.m].short} ${e.d} ft round ${e.c}?`)) return;
+  commit([{ key: editingKey, next: null }], `delete ${S.molds[e.m].short} ${e.d}ft R${e.c}`);
+  $('editDlg').close();
+  toast('Deleted (Undo available on Entry)');
+  renderAll();
+}
+
+/* ---------------- export / import ---------------- */
+
+function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function csvCell(v) {
+  const s = String(v);
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+const toCSV = (rows) => '\ufeff' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+
+function buildCSV() {
+  const rows = [['Cycle', 'Putter Mold', 'Distance (ft)', '1st Putt', '2nd Putt', 'Pair Points', 'Notes']];
+  const list = Object.values(S.entries).sort((a, b) => a.m - b.m || a.d - b.d || a.c - b.c);
+  for (const e of list) {
+    const notes = [e.spit && 'Spit-out', e.clean && 'Clean release', e.note].filter(Boolean).join('; ');
+    rows.push([e.c, S.molds[e.m].name, e.d, e.p1 ? 1 : 0, e.p2 ? 1 : 0, pairPts(e), notes]);
+  }
+  return toCSV(rows);
+}
+
+function buildHistoryCSV() {
+  const rows = [['Test', 'Date', 'Pairs Logged', 'Putter Mold', 'Rank', 'Total', ...DISTS.map((d) => `${d} ft`),
+    '1st Putt Makes', '1st Putt %', '2nd Putt Makes', 'Pairs', 'Spit-outs', 'Clean Release (1-5)', 'Matched Pair', 'Feel Notes']];
+  const list = [...S.history];
+  if (Object.keys(S.entries).length && !list.some((h) => h.id === S.testId)) list.push(summarizeCurrent('Current test (not saved yet)'));
+  for (const h of list) {
+    for (const r of [...h.molds].sort((a, b) => a.rank - b.rank)) {
+      rows.push([h.label || fmtDate(h.start), new Date(h.start).toISOString().slice(0, 10), h.n, r.name, r.rank, r.total,
+        ...DISTS.map((d) => r.byDist[d]), r.first, r.n ? Math.round((r.first / r.n) * 100) : '', r.second, r.n,
+        r.spits, r.clean || '', r.matched || '', r.notes]);
+    }
+  }
+  return toCSV(rows);
+}
+
+function download(filename, text, type) {
+  const blob = new Blob([text], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+async function shareOrDownload(filename, text, type) {
+  // Android: the share sheet lets you send straight to Drive, Gmail, Sheets, etc.
+  try {
+    const file = new File([text], filename, { type });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: filename });
+      return;
+    }
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+  }
+  download(filename, text, type);
+  toast('Saved ' + filename + ' to Downloads');
+}
+
+function exportCSV() {
+  if (!Object.keys(S.entries).length) { toast('No entries to export yet'); return; }
+  shareOrDownload(`putter-test-${today()}.csv`, buildCSV(), 'text/csv');
+}
+
+function exportHistoryCSV() {
+  if (!S.history.length && !Object.keys(S.entries).length) { toast('No history yet'); return; }
+  shareOrDownload(`putter-history-${today()}.csv`, buildHistoryCSV(), 'text/csv');
+}
+
+function exportJSON() {
+  const { undo: _u, ...data } = S;
+  data.exported = new Date().toISOString();
+  shareOrDownload(`putter-test-backup-${today()}.json`, JSON.stringify(data, null, 2), 'application/json');
+}
+
+function importJSON(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const next = normalize(JSON.parse(reader.result), false);
+      const n = Object.keys(next.entries).length;
+      if (!confirm(`Replace ALL current data (${Object.keys(S.entries).length} entries, ${S.history.length} saved tests) with this backup (${n} entries, ${next.history.length} saved tests)?`)) return;
+      next.settings = { ...next.settings, wake: S.settings.wake };
+      S = next;
+      save();
+      renderAll();
+      toast(`Imported ${n} entries`);
+    } catch (err) {
+      alert('Import failed: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+}
+
+/* ---------------- resets ---------------- */
+
+// Reset 1: save this test to history (Trends), then start fresh. Disc list is kept.
+function newTest() {
+  const n = Object.keys(S.entries).length;
+  if (n === 0) {
+    if (!confirm('Nothing logged in this test yet. Clear feel notes and start over?')) return;
+  } else {
+    const ts = Object.values(S.entries).map((e) => e.ts);
+    const label = prompt(
+      `Save this test to Trends and start a new one?\n\n${n}/${totalSlots()} pairs logged` +
+      (n < totalSlots() ? ' — it will be saved as PARTIAL.' : '.') +
+      '\nAll-time stats are kept.\n\nName this test (optional):',
+      fmtDate(Math.min(...ts)));
+    if (label === null) { toast('Cancelled'); return; }
+    archiveCurrent(label.trim().slice(0, 60));
+  }
+  S = defaultState(S.history, S.settings, S.molds);
+  save();
+  renderAll();
+  toast(n ? `Saved to Trends · new test starts with ${S.molds[S.sel.m].short} at ${DISTS[0]} ft` : 'Fresh test ready');
+}
+
+// Reset 2: wipe everything, all-time history included. Disc list and settings are kept.
+function eraseAll() {
+  const answer = prompt(
+    `This erases EVERYTHING: the current test AND all ${S.history.length} saved tests in Trends.\n` +
+    'Export a JSON backup first if you might want them back.\n\nType ERASE to confirm:');
+  if (!answer || answer.trim().toUpperCase() !== 'ERASE') { toast('Erase cancelled'); return; }
+  S = defaultState([], S.settings, S.molds);
+  save();
+  renderAll();
+  toast('All data and history erased');
+}
+
+/* ---------------- keep screen awake ---------------- */
+
+// Method 1: Screen Wake Lock API (needs a secure page, e.g. the installed app).
+// Method 2: play the tiny looping video in the top bar, which keeps the screen
+// on in browsers/views where method 1 isn't offered (e.g. a file opened from Downloads).
+const awake = { sentinel: null, method: 'off' };
+
+function renderWakeStatus() {
+  const el = $('wakeStatus');
+  if (!el) return;
+  const msg = {
+    off: '',
+    api: '✓ On: the screen stays awake while the app is open.',
+    video: '⚠ Backup method only; your phone may still sleep. See Settings → Keeping the screen on.',
+    tap: 'Tap anywhere to switch it on.',
+    failed: '⚠ Not available here. See Settings → Keeping the screen on.',
+  }[awake.method] || '';
+  const help = $('wakeHelp');
+  if (help) {
+    help.innerHTML = ('wakeLock' in navigator && window.isSecureContext)
+      ? '✓ This page can use Chrome\'s keep-awake. With the checkbox on the Entry screen ticked, the screen stays on while the app is open (the timer turns green).'
+      : '⚠ Chrome only allows its reliable keep-awake for an app opened from a secure web address, not a file opened from Downloads. ' +
+        'Here the app falls back to a trick (a tiny silent video behind the timer), which some phones ignore.<br><br>' +
+        '<b>Reliable fixes:</b> (1) open the app from a web address, e.g. free GitHub Pages hosting (see the README in the project zip), and add it to your home screen; ' +
+        'or (2) raise your phone\'s <b>Settings → Display → Screen timeout</b> (e.g. 10 minutes) for the session.';
+  }
+  el.textContent = msg;
+  el.classList.toggle('bad', awake.method === 'failed' || awake.method === 'tap');
+  $('sessionTimer').classList.toggle('awake', awake.method === 'api' || awake.method === 'video');
+}
+
+function stopVideo() {
+  const v = $('awakeVideo');
+  v.pause();
+  v.hidden = true;
+}
+
+function startVideo() {
+  const v = $('awakeVideo');
+  if (!v.getAttribute('src')) v.setAttribute('src', v.canPlayType('video/webm; codecs="vp8, opus"') ? AWAKE_WEBM : AWAKE_MP4);
+  v.muted = true;
+  v.hidden = false;
+  const p = v.play();
+  if (p && p.then) {
+    p.then(() => { awake.method = 'video'; renderWakeStatus(); })
+      .catch((err) => {
+        awake.method = err && err.name === 'NotAllowedError' ? 'tap' : 'failed';
+        if (awake.method === 'failed') stopVideo();
+        renderWakeStatus();
+      });
+  }
+}
+
+async function applyWakeLock() {
+  if (!S.settings.wake) {
+    if (awake.sentinel) { try { await awake.sentinel.release(); } catch (_) { /* already released */ } }
+    awake.sentinel = null;
+    stopVideo();
+    awake.method = 'off';
+    renderWakeStatus();
+    return;
+  }
+  if (document.visibilityState !== 'visible') return;
+  if ('wakeLock' in navigator) {
+    try {
+      if (!awake.sentinel) {
+        const sentinel = await navigator.wakeLock.request('screen');
+        sentinel.addEventListener('release', () => { if (awake.sentinel === sentinel) awake.sentinel = null; });
+        awake.sentinel = sentinel;
+      }
+      stopVideo();
+      awake.method = 'api';
+      renderWakeStatus();
+      return;
+    } catch (err) {
+      console.warn('Wake lock request failed, using video fallback', err);
+    }
+  }
+  startVideo();
+}
+
+function wakeNeedsRefresh() {
+  if (!S.settings.wake) return false;
+  if (awake.method === 'api') return !awake.sentinel;
+  if (awake.method === 'video') return $('awakeVideo').paused;
+  return awake.method !== 'failed';
+}
+
+/* ---------------- maximize / full screen ---------------- */
+
+// Maximized = header and tab bar hidden (CSS). We also ask the browser for real
+// full screen, which needs a tap, so on auto-start it happens on the first tap.
+const fs = { pending: false, entered: false };
+
+// Rotation can only be locked while in full screen (or in the installed app).
+function lockOrientation() {
+  const o = screen.orientation;
+  if (!o || !o.lock || S.settings.orient === 'any') return;
+  o.lock(S.settings.orient).catch(() => { /* not allowed here: ignore */ });
+}
+
+function requestFullscreen() {
+  const el = document.documentElement;
+  if (document.fullscreenElement) { fs.pending = false; lockOrientation(); return; }
+  if (!el.requestFullscreen) { fs.pending = false; return; }
+  el.requestFullscreen({ navigationUI: 'hide' })
+    .then(() => { fs.pending = false; lockOrientation(); })
+    .catch(() => { fs.pending = true; }); // not allowed without a tap yet: retry on next tap
+}
+
+function setMaximized(on) {
+  document.body.classList.toggle('maximized', on);
+  $('chartTip').hidden = true;
+  if (on) requestFullscreen();
+  else {
+    fs.pending = false;
+    if (screen.orientation && screen.orientation.unlock) { try { screen.orientation.unlock(); } catch (_) { /* ignore */ } }
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  }
+}
+
+function setupMaximize() {
+  $('maxBtn').addEventListener('click', () => setMaximized(true));
+  $('restoreBtn').addEventListener('click', () => setMaximized(false));
+  $('autoMax').checked = S.settings.autoMax;
+  $('autoMax').addEventListener('change', (ev) => { S.settings.autoMax = ev.target.checked; save(); });
+  // The phone drops full screen when the screen turns off or you switch apps. Stay
+  // maximized and go back to full screen (and re-lock rotation) on the next tap.
+  // Chrome only allows entering full screen from a tap, so it can't happen by itself.
+  const rearm = () => {
+    if (document.body.classList.contains('maximized') && !document.fullscreenElement) fs.pending = true;
+  };
+  document.addEventListener('fullscreenchange', rearm);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') rearm(); });
+  // a touch only counts as a user action when the finger lifts (pointerup), which still
+  // comes before the button's click, so full screen returns on the same tap
+  document.addEventListener('pointerup', (ev) => {
+    if (ev.target.closest && ev.target.closest('#restoreBtn')) return;
+    if (fs.pending && document.body.classList.contains('maximized')) requestFullscreen();
+  }, { passive: true });
+
+  $('orientSel').value = S.settings.orient;
+  $('orientSel').addEventListener('change', (ev) => {
+    S.settings.orient = ev.target.value;
+    save();
+    if (document.fullscreenElement) {
+      if (S.settings.orient === 'any') { try { screen.orientation.unlock(); } catch (_) { /* ignore */ } } else lockOrientation();
+    }
+  });
+  $('handSel').value = S.settings.hand;
+  applyHand();
+  $('handSel').addEventListener('change', (ev) => { S.settings.hand = ev.target.value; save(); applyHand(); });
+  if (S.settings.autoMax) setMaximized(true);
+}
+
+function applyHand() {
+  document.body.classList.toggle('hand-left', S.settings.hand === 'left');
+}
+
+/* ---------------- misc ---------------- */
+
+let toastTimer;
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+function buzz(pattern) {
+  if (navigator.vibrate) navigator.vibrate(pattern);
+}
+
+async function updateStorageNote() {
+  if (!STORAGE_OK) {
+    $('storageBanner').hidden = false;
+    $('storageNote').textContent = 'This browser view cannot save data. Entries are kept only while this page stays open. Export JSON before closing, and Import JSON to continue.';
+    return;
+  }
+  let msg = 'Data is saved on this phone only (localStorage). ';
+  try {
+    if (navigator.storage && navigator.storage.persist) {
+      const persisted = (await navigator.storage.persisted()) || (await navigator.storage.persist());
+      msg += persisted ? 'Storage is marked persistent. ' : 'Storage may be cleared if the phone runs low on space. ';
+    }
+  } catch (_) { /* ignore */ }
+  msg += 'Export a JSON backup after each session.';
+  $('storageNote').textContent = msg;
+}
+
+let currentView = 'entry';
+function showView(name) {
+  currentView = name;
+  const tabName = name === 'log' ? 'settings' : name;
+  document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + name));
+  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.view === tabName));
+  $('chartTip').hidden = true;
+  if (name === 'feel') renderFeel();
+  renderAll();
+  window.scrollTo(0, 0);
+}
+
+function renderAll() {
+  renderEntry();
+  if (currentView === 'standings') renderStandings();
+  if (currentView === 'trends') renderTrends();
+  if (currentView === 'settings') renderSettings();
+  if (currentView === 'log') renderLog();
+}
+
+function fillSelect(el, items, withAll) {
+  el.innerHTML = (withAll ? `<option value="">${withAll}</option>` : '') +
+    items.map(([v, label]) => `<option value="${v}">${esc(label)}</option>`).join('');
+}
+
+/* ---------------- wiring ---------------- */
+
+function init() {
+  syncFinished();
+  fillSelect($('fDist'), DISTS.map((d) => [d, d + ' ft']), 'All ft');
+  fillSelect($('eDist'), DISTS.map((d) => [d, d + ' ft']));
+
+  $('moldSel').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button[data-m]'); if (!b) return;
+    S.sel.m = Number(b.dataset.m); save(); renderEntry();
+  });
+  $('distSel').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button[data-d]'); if (!b) return;
+    const d = Number(b.dataset.d);
+    const next = firstEmptyAt(d);
+    S.sel = next ? { ...next } : { ...S.sel, d };
+    save(); renderEntry();
+  });
+  $('cycleSel').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button[data-c]'); if (!b) return;
+    S.sel.c = Number(b.dataset.c); save(); renderEntry();
+  });
+  $('slotGrid').addEventListener('click', (ev) => {
+    const b = ev.target.closest('.cell'); if (!b) return;
+    S.sel = { m: Number(b.dataset.m), d: Number(b.dataset.d), c: Number(b.dataset.c) };
+    save(); renderEntry();
+  });
+
+  document.querySelectorAll('.out').forEach((b) => {
+    b.addEventListener('click', () => {
+      b.classList.add('flash');
+      setTimeout(() => b.classList.remove('flash'), 180);
+      logOutcome(b.dataset.p1 === '1', b.dataset.p2 === '1');
+    });
+  });
+
+  $('flagSpit').addEventListener('click', () => { draft.spit = !draft.spit; renderEntry(); });
+  $('flagNote').addEventListener('click', () => {
+    draft.noteOpen = !draft.noteOpen;
+    renderEntry();
+    if (draft.noteOpen) $('noteInput').focus();
+  });
+  $('noteInput').addEventListener('input', (ev) => { draft.note = ev.target.value; });
+  $('noteInput').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') ev.target.blur(); });
+
+  $('undoBtn').addEventListener('click', undo);
+  $('autoAdv').addEventListener('change', (ev) => { S.settings.autoAdvance = ev.target.checked; save(); });
+
+  $('wakeLock').addEventListener('change', (ev) => { S.settings.wake = ev.target.checked; save(); applyWakeLock(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') applyWakeLock(); });
+  // any tap re-arms the keep-awake if the phone dropped it (e.g. after switching apps)
+  document.addEventListener('pointerdown', () => { if (wakeNeedsRefresh()) applyWakeLock(); }, { passive: true });
+
+  document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => showView(t.dataset.view)));
+
+  for (const id of ['fMold', 'fDist', 'fOrder']) $(id).addEventListener('change', renderLog);
+  $('logList').addEventListener('click', (ev) => {
+    const b = ev.target.closest('.log-item'); if (b) openEdit(b.dataset.key);
+  });
+  $('eSave').addEventListener('click', saveEdit);
+  $('eCancel').addEventListener('click', () => $('editDlg').close());
+  $('eDelete').addEventListener('click', deleteEdit);
+
+  $('advOrder').value = S.settings.order;
+  $('advOrder').addEventListener('change', (ev) => { S.settings.order = ev.target.value; save(); toast('Rotation updated'); });
+
+  $('csvBtn').addEventListener('click', exportCSV);
+  $('jsonBtn').addEventListener('click', exportJSON);
+  $('historyCsvBtn').addEventListener('click', exportHistoryCSV);
+  $('importBtn').addEventListener('click', () => $('importFile').click());
+  $('importFile').addEventListener('change', (ev) => {
+    const f = ev.target.files[0];
+    if (f) importJSON(f);
+    ev.target.value = '';
+  });
+  $('newTestBtn').addEventListener('click', newTest);
+  $('eraseBtn').addEventListener('click', eraseAll);
+
+  setupFeel();
+  setupTrends();
+  setupSettings();
+  setupChartTips();
+  setupMaximize();
+  setupRounds();
+  setInterval(tickTimer, 250);
+  renderAll();
+  applyWakeLock();
+  updateStorageNote();
+
+  const secure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  if ('serviceWorker' in navigator && secure && !document.documentElement.hasAttribute('data-standalone-file')) {
+    navigator.serviceWorker.register('sw.js').catch((err) => console.warn('SW registration failed', err));
+  }
+}
+
+init();

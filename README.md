@@ -1,1 +1,189 @@
-# putter-test
+# Putter Test — Indoor Putting Comparison (PWA)
+
+**Open / install on your phone:** https://brmcombsiu.github.io/putter-test/ (Chrome on Android → ⋮ → Add to Home screen / Install)
+
+An offline tracker for an indoor putting test (two-disc pairs per station). Plain HTML/CSS/JS, so there is no build step. Data is saved on the phone in `localStorage`.
+
+**Test grid:** your discs (2–8, default 5) × 4 distances (20/25/30/35 ft) × 5 rounds (**Full**) or 3 rounds (**Quick**). With 5 discs that's **100 pairs (200 putts)** in Full and **60 pairs (120 putts)** in Quick.
+**Scoring:** 1st-putt make = 2, 2nd-putt make = 1, both = 3. Max per disc: 15 per distance and 60 total in Full; 9 per distance and 36 total in Quick.
+
+Default discs: JK Pro Aviar · KC Pro Aviar · Gateway Wizard · Dynamic Discs Judge · Discraft Focus. Change them in **Settings**.
+
+## Files
+
+```
+index.html             app shell (tabs: Entry, Standings, Trends, Feel, Settings; the log opens from Settings)
+styles.css             dark, high-contrast UI
+app.js                 all logic: state, scoring, rotation, charts, export/import, keep-awake
+sw.js                  service worker (caches the app shell for offline use)
+manifest.webmanifest   install metadata
+icons/                 app icons (SVG + 192/512 PNG + maskable)
+build-single.py        bundles everything into dist/putter-test.html
+```
+
+## Using it
+
+**Maximized (full screen) mode:** the app opens maximized, with the header and tab bar hidden. The first tap also asks Chrome for real full screen, which hides the phone's status and navigation bars, and locks the rotation (sideways by default).
+- When the phone leaves full screen (the screen turns off, you switch apps or use the back gesture), the app stays maximized. Your next tap goes back to full screen and re-locks the rotation, and that same tap still counts (e.g. logging a putt). Chrome only allows full screen from a tap, so it can't come back on its own.
+- Tap **⤡** to get the header and tabs back, or **⤢** in the header to maximize again.
+- **Settings → Display:** *Start maximized*, *Screen rotation in full screen* (lock sideways, lock upright or don't lock), and which side the outcome buttons go on when sideways.
+
+**Sideways (landscape) layout:** turn the phone sideways and the Entry screen splits in two. The four big outcome buttons and Spit-out/Note sit on one side (right by default, for your right thumb). On the other side are the slot map, disc/distance/round buttons, Undo, Quick/Full and the toggles.
+- When maximized, everything fits on one screen with no scrolling.
+- The timer, ⤡ and pop-up messages stay on the selector side, so they never cover the outcome buttons.
+- With the header and tabs showing, the sideways screen is too short to fit everything, so it scrolls a little.
+
+**Session timer:** counts up the minutes and seconds since your first score in the current test. It **stops on the last putt** (shown as 🏁 with your finish time) and starts again if you undo or delete a pair. A new test starts again at 0:00. It turns green while **Keep screen from timing out** is running. Standings shows the time and your pace (seconds per pair), and each saved test lists how long it took.
+
+**Quick vs Full:** the **Quick (3 rounds) / Full (5 rounds)** switch is next to Undo on the Entry screen and also in **Settings → Test length**.
+- You can switch at any time, and the choice carries over to new tests.
+- Switching Full → Quick deletes anything already logged in rounds 4–5 (it asks first).
+- Trends scale every test to 60 points, so quick and full tests compare fairly; saved quick tests are tagged "Quick".
+
+**Entry tab (the default screen)**
+- The line at the top shows your progress and running totals across all discs, e.g. "37/100 pairs · 68% made (50/74) · 1st 70%".
+- Choose the **disc**, **distance** and **round** (R1–R5) with the big buttons, or tap any cell in the slot map at the top to jump straight there.
+  - Map colors: light blue = both made, blue = 1st only, dark blue = 2nd only, gray = missed both, dark = empty. The yellow outline is the slot you're on.
+- Tap an outcome: **Both**, **1st Only**, **2nd Only** or **Miss Both**. The buttons have no point numbers, so there's nothing extra to read mid-session.
+- Optional: before you tap the outcome, turn on **Spit-out** or add a **Note** (the buttons below the outcome buttons). They attach to that one entry and then clear.
+- **Auto-advance** jumps to the next *empty* slot. The default order stays at one distance: every disc for round 1, then round 2, … then on to the next distance. Settings has a second order that walks the distances instead.
+- **Random lead-off disc:** every round at every station starts with a randomly chosen disc. At each distance, each disc leads off once before any disc leads twice, and no disc leads two rounds in a row. After the lead-off disc, the order follows your disc list.
+  - The line under the status shows the order (e.g. "25 ft, round 3 order: Focus → JK Aviar → …").
+  - Tapping a distance jumps to that station's next disc.
+  - **Settings → Reshuffle starting discs** draws a new random set.
+- **Undo** reverses the last change (including edits and deletes from the log) and puts you back on that slot. Tapping an outcome on a slot that's already filled replaces it, and Undo restores the old entry.
+- **Keep screen from timing out** keeps the phone awake while the app is open.
+  - It uses Chrome's Wake Lock, which **only works when the app is opened from a secure web address**, e.g. the GitHub Pages install below. It does not work for a file opened from Downloads.
+  - Otherwise, for example in a file opened from Downloads, it plays a tiny silent looping video behind the timer as a fallback. Many current phones ignore this, so the screen may still sleep.
+  - A status line under the checkbox says which method is running. Any tap turns it back on if the phone dropped it.
+  - If the screen still dims, either host the app (below), or raise **Settings → Display → Screen timeout** on the phone for the session. **Settings → Keeping the screen on** shows which situation you're in.
+
+**Standings tab → Your totals (all discs):** how you shot overall in this test, whatever the disc:
+- % of all putts made (e.g. 136 of 200), 1st-putt %, 2nd-putt %, and points % (of the maximum for pairs logged)
+- both made %, missed both %, and comeback % (2nd putt made after missing the 1st)
+- longest streak of makes in a row, and spit-outs
+- % made and 1st-putt % at each distance
+
+**Standings tab:** below your totals, discs ranked by total points (out of 60), with a card for each disc:
+- 20/25/30/35 ft splits
+- 1st-putt makes (out of 20), 1st-putt %, 2nd-putt makes, total %
+- a stacked bar chart of points by distance, a 1st-putt % chart (tap a bar for details), and a full table
+
+Ties are broken by 1st-putt makes, then the Clean Release rating (Feel tab), then fewer spit-outs. While a disc is only partly logged, its percentages are based on the entries logged so far.
+
+**Trends tab (all-time, across tests):** every test you save with **New test** adds to this:
+- **Your all-time totals (all discs):** % of every putt you've logged that went in, 1st/2nd-putt %, points %, by distance, number of tests, best test, latest test, and latest vs your average. The chart's **"My overall make %"** option plots your overall % test by test, and each saved test lists "You 68% made".
+- **All-time standings:** for each disc, average score (out of 60), wins, average rank, best/worst, last-3 average, consistency (±, lower = steadier), trend (points gained or lost per test), all-time 1st-putt %, and points % and 1st-putt % at each distance.
+- **Over-time chart:** one line per disc. Switch the metric between score, 1st-putt % or any single distance, and tap a test to see every disc's value.
+- **Best at each distance:** the all-time leader at 20/25/30/35 ft, for points and for 1st putts.
+- **Saved tests:** tap one to see its results, rename it or delete it.
+- "Include current test" adds the unsaved test in progress. It's off by default because a half-finished test gets scaled up to 60 and can skew the numbers.
+- Discs you've removed still show in Trends from the tests they were in.
+
+**Feel tab:** for each disc, a **Clean Release (1–5)** rating, **Matched Pair (Y/N)**, **Spit-Outs** and free-text notes. The spit-out total counts the entries you flagged plus a manual "extra" counter.
+
+**Settings tab**
+- **Discs in this test:** add a disc (name plus an optional short button label), remove one (✕), rename one (✎) or move one up or down (▲▼).
+  - List order sets the throwing order after each round's random lead-off disc.
+  - Changes apply to the current test and carry over to new tests.
+  - Removing a disc deletes its entries from the *current* test only; saved tests keep it.
+  - Renaming a disc also renames it in saved history, so Trends keeps treating it as the same disc.
+- **Entry log:** opens the log (‹ Settings takes you back).
+  - Filter by disc or distance, and sort by newest or by slot.
+  - Tap any entry to change its slot, either putt, spit-out or note, or to delete it.
+- **Export CSV** has the columns `Cycle, Putter Mold, Distance (ft), 1st Putt, 2nd Putt, Pair Points, Notes`. 1st/2nd Putt are `1` (make) or `0` (miss), and "Cycle" is the round number.
+- **Export JSON** saves a full backup: the current test, feel notes, disc list and all saved history. **Import JSON** restores one. Backups from earlier versions still import.
+- **Export history CSV**: one row per disc per saved test (rank, total, distance splits, 1st/2nd makes, spit-outs, ratings, notes).
+- **Two resets:**
+  - **New test (keep history)** saves the current test to Trends (you can name it, e.g. "Jan league night") and starts fresh with the same discs. A test that isn't finished is saved and marked *partial*.
+  - **Erase everything** wipes the current test *and* all history. You have to type `ERASE`. Your disc list and settings stay.
+- On Android, the exports open the share sheet, so you can send the file straight to Drive, Gmail or Sheets. If sharing isn't available, the file goes to Downloads.
+
+> Data lives only in this browser on this phone. Export a JSON backup after each session. Clearing Chrome's site data or uninstalling the app erases it.
+
+## Run locally (computer)
+
+You need any static file server. The service worker won't run from `file://`.
+
+```bash
+cd putting-test
+python3 -m http.server 8080
+# or: npx serve .
+```
+
+Open http://localhost:8080. For a phone-sized view, use Chrome DevTools → device toolbar.
+
+## Quickest: single file on the phone (no hosting)
+
+`dist/putter-test.html` is the whole app in one file. Rebuild it after any change with `python3 build-single.py`.
+1. Download it to the phone.
+2. Open it from **Files → Downloads** and choose **Chrome**.
+3. It works without signal, because the file itself is on the phone.
+
+Limits:
+- It isn't an installed app (no home-screen icon or service worker). Bookmark it or leave the tab open.
+- **Chrome won't let a downloaded file keep the screen awake.** For that, use Option A below.
+- Some Android file viewers won't let a page opened from Downloads keep data. If the yellow **"can't save data"** banner appears, keep the page open during the session, then **Export JSON** before closing and **Import JSON** next time.
+- For a real installed app with guaranteed saving, use one of the options below.
+
+## Install on Android (Chrome → Add to Home screen)
+
+Chrome only installs a PWA and runs its service worker over **HTTPS** (or `localhost`). Pick one of these:
+
+### Option A: GitHub Pages (recommended, free, permanent)
+
+This repository is already published at **https://brmcombsiu.github.io/putter-test/**. Any push to `main` updates it within a minute or two (bump `CACHE` in `sw.js` so phones pick up the change). The steps below are for setting it up from scratch.
+
+This is the version that reliably keeps the screen on. Installed from the home screen it also opens straight into full screen (`"display": "fullscreen"` in the manifest) and can rotate freely.
+
+1. Create a GitHub repo and push the contents of this folder to it, so `index.html` is at the repo root.
+2. Go to repo **Settings → Pages → Build and deployment → Deploy from a branch**, choose `main` / `(root)`, and save.
+3. After a minute, open `https://<your-user>.github.io/<repo>/` in **Chrome on your phone**.
+4. Tap **⋮ → Add to Home screen → Install** (or accept the "Install app" prompt).
+5. Open it once while you have signal. After that it works fully offline.
+
+All paths are relative, so it works from a `/<repo>/` subpath. Netlify, Cloudflare Pages or any other static HTTPS host works the same way.
+
+### Option B: USB from your computer (no hosting)
+1. On the phone, turn on **Developer options → USB debugging**, then connect it to the computer.
+2. On the computer, run the local server on port 8080 (see above).
+3. In desktop Chrome, open `chrome://inspect/#devices` → **Port forwarding** → add `8080` → `localhost:8080`, and tick **Enable port forwarding**.
+4. On the phone's Chrome, open `http://localhost:8080` → **⋮ → Add to Home screen**.
+   - The installed app keeps working offline after you unplug.
+   - Updates need the cable or a host again.
+
+> Opening `http://192.168.x.x:8080` over Wi-Fi loads the page, but it is **not** a secure context. The service worker and install won't work, so offline use isn't guaranteed.
+
+### Updating the app later
+When you change any file, bump `CACHE` in `sw.js` (for example `putter-test-v2`) and redeploy. The phone picks up the new version the next time you open the app with signal: close it fully and reopen it. Your data stays, because it's stored separately from the cached files.
+
+### Wrapping as a real APK (optional, later)
+If you ever want a Play-style APK, the same folder can be wrapped with [Bubblewrap](https://github.com/GoogleChromeLabs/bubblewrap) (Trusted Web Activity) or Capacitor once it's hosted over HTTPS. You don't need either to use it day-to-day.
+
+## Data format (JSON backup)
+
+```json
+{
+  "version": 3,
+  "molds": [ { "name": "JK Pro Aviar", "short": "JK Aviar" }, "…" ],
+  "starts": { "20": [2, 0, 4, 1, 3], "25": ["…"], "30": ["…"], "35": ["…"] },
+  "entries": {
+    "0-20-1": { "m": 0, "d": 20, "c": 1, "p1": true, "p2": false,
+                "spit": false, "note": "", "ts": 1766200000000 }
+  },
+  "feel": [ { "clean": 4, "matched": "Y", "extraSpits": 0, "notes": "" } ],
+  "settings": { "autoAdvance": true, "order": "station", "wake": false, "includeCurrent": false, "autoMax": true, "rounds": 5 },
+  "history": [
+    { "id": "…", "label": "Jan league night", "start": 1766200000000, "end": 1766203600000, "n": 100, "rounds": 5, "slots": 100,
+      "molds": [ { "name": "JK Pro Aviar", "short": "JK Aviar", "rank": 1, "total": 48, "n": 20,
+                   "first": 16, "second": 12, "byDist": {"20": 15, "25": 13, "30": 11, "35": 9},
+                   "nByDist": {"20": 5, "…": 5}, "firstByDist": {"20": 5, "…": 4},
+                   "spits": 1, "clean": 4, "matched": "Y", "notes": "" } ] }
+  ]
+}
+```
+
+- `m` is the disc's position in `molds`, `d` is the distance in ft and `c` is the round.
+- Each entry's key is `m-d-c`, so every slot holds at most one entry.
+- `starts[d][c-1]` is the disc that leads off that round at that distance.
+- History records store per-disc totals, not individual putts.

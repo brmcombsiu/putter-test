@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#121417"/>
+  <g fill="none" stroke="#9dc8f7" stroke-linecap="round" stroke-width="18">
+    <!-- basket band + chains -->
+    <path d="M150 150h212"/>
+    <path d="M170 158 Q200 250 222 300 M210 158 Q228 250 240 300 M256 158v142 M302 158 Q284 250 272 300 M342 158 Q312 250 290 300"/>
+    <!-- pole -->
+    <path d="M256 92v58 M256 360v70" stroke="#a3abb7"/>
+    <!-- tray -->
+    <path d="M150 312h212 l-24 48H174z" fill="#1757ac" stroke="#338ced"/>
+    <path d="M196 430h120" stroke="#a3abb7"/>
+  </g>
+  <!-- disc -->
+  <ellipse cx="372" cy="250" rx="62" ry="22" fill="#0aac23" transform="rotate(-18 372 250)"/>
+</svg>
