@@ -159,6 +159,7 @@
       <p class="fine">Scores tell you which disc goes in most. Feel tells you which one you'll trust in a league round. Rate each disc 1–5 on four things after you've thrown it (any time during or after the test). When two discs score about the same, pick the one that feels better. Feel is also the tie-breaker in Standings and is saved with each test.</p>
       <div class="feel-verdict" id="feelVerdict"></div>
       <div class="table-wrap"><table class="stand-table feel-compare" id="feelCompare"></table></div>
+      <h2>Rate each disc <small class="h2-note">tap a disc to open or close it</small></h2>
       <div id="feelList"></div>
     </section>
 
@@ -215,7 +216,45 @@
       <p class="fine">Every round at every station starts with a randomly chosen disc. At each distance, each disc leads off once before any disc leads twice. The order then follows your disc list from that disc.</p>
       <button class="btn" id="reshuffleBtn">Reshuffle starting discs</button>
 
-      <h2>Export &amp; backup</h2>
+      <h2>Automatic backup (off the phone)</h2>
+      <div class="bk-box">
+        <div class="bk-status" id="bkStatus"></div>
+        <div id="bkConnected" hidden>
+          <label class="switch"><input type="checkbox" id="bkOn"><span>Back up automatically</span></label>
+          <div class="btn-grid">
+            <button class="btn" id="bkNow" type="button">Back up now</button>
+            <button class="btn" id="bkRestore" type="button">Restore from backup</button>
+          </div>
+          <p class="fine">Backs up a couple of minutes after you log putts, straight away when a test finishes or you leave the app, and catches up when you get signal again. Every backup is kept as a version in the repository's history on GitHub.</p>
+        </div>
+        <details class="bk-setup" id="bkSetup">
+          <summary>Set up or change (about 5 minutes, once)</summary>
+          <p class="fine">Your data is copied to a <b>private GitHub repository</b> that only you can see. It's free. You need a GitHub account.</p>
+          <ol class="bk-steps">
+            <li>On GitHub, create a new <b>private</b> repository, e.g. <code>putter-data</code>: <a href="https://github.com/new?name=putter-data&amp;visibility=private" target="_blank" rel="noopener">github.com/new</a></li>
+            <li>Create an access token: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>
+              <ul>
+                <li>Name: <i>Putter Test backup</i>. Expiration: as long as allowed.</li>
+                <li>Repository access: <b>Only select repositories</b> → your new repository.</li>
+                <li>Permissions → Repository permissions → <b>Contents: Read and write</b>.</li>
+                <li>Tap <b>Generate token</b> and copy it.</li>
+              </ul>
+            </li>
+            <li>Fill in both boxes below and tap <b>Connect</b>.</li>
+          </ol>
+          <label class="row-label">Repository (owner/name)
+            <input type="text" id="bkRepo" placeholder="yourname/putter-data" autocomplete="off" autocapitalize="off" spellcheck="false">
+          </label>
+          <label class="row-label">Access token
+            <input type="password" id="bkToken" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" spellcheck="false">
+          </label>
+          <button class="btn primary wide" id="bkConnect" type="button">Connect</button>
+          <p class="fine">The token is stored only on this phone and is never put in backups or exports. It can only reach the one repository you picked. On a new phone, connect the same repository to get your data back.</p>
+          <button class="btn danger wide" id="bkForget" type="button">Disconnect this phone</button>
+        </details>
+      </div>
+
+      <h2>Export &amp; backup files</h2>
       <div class="btn-grid">
         <button class="btn" id="csvBtn">Export CSV</button>
         <button class="btn" id="jsonBtn">Export JSON</button>
@@ -318,16 +357,15 @@
       <h4>Tips</h4>
       <ul>
         <li><b>Install it</b> (Chrome ⋮ → Add to Home screen) so it opens full screen, works with no signal and keeps the screen awake.</li>
-        <li>Your data lives only on this phone. <b>Settings → Export JSON</b> now and then as a backup.</li>
+        <li>Your data lives on this phone. Turn on <b>Settings → Automatic backup</b> to keep a copy safe off the phone, or use <b>Export JSON</b> by hand.</li>
         <li>One test is a snapshot; 3–4 tests over a few weeks tell you much more. Trends shows how steady each disc is.</li>
       </ul>
 
       <h4>What's new in <span id="aboutVer2"></span></h4>
       <ul>
-        <li>"Keep screen from timing out" is on by default.</li>
-        <li>Trends: make % per test by distance, make % by round, consistency ranges, disc × distance heat map, finishing places, and new consistency stats.</li>
-        <li>Feel tab: four simple 1–5 ratings, quick tags, a score-vs-feel verdict and notes from earlier tests.</li>
-        <li>This About screen and a version number.</li>
+        <li><b>Automatic backup off the phone</b> to your own private GitHub repository: set it up once in <b>Settings → Automatic backup</b>, and you never have to export JSON by hand again. A new phone can load it back.</li>
+        <li>Feel tab: each disc is its own clearly separated, colour-coded card, with ratings and details in separate boxes.</li>
+        <li>v1.7: screen stays awake by default, more Trends charts and consistency stats, the new Feel ratings, this About screen.</li>
       </ul>
     </div>
     <div class="dlg-actions">

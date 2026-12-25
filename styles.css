@@ -524,3 +524,37 @@ body.maximized .entry-stats { padding-left: 64px; }
 .feel-past-row { background: var(--surface-2); border-radius: 8px; padding: 6px 8px; margin-bottom: 4px; }
 .feel-past-row small { display: block; color: var(--text-2); margin-top: 2px; }
 .about-body:focus, .about-body:focus-visible { outline: none; }
+
+/* ---------- v1.8: clearly separated feel cards ---------- */
+.h2-note { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 12px; margin-left: 6px; }
+#feelList { display: flex; flex-direction: column; gap: 16px; }
+.feel-card { padding: 0; margin: 0; border: 1px solid var(--line); border-left: 6px solid var(--disc, var(--accent)); overflow: hidden; }
+.feel-card summary { padding: 12px 40px 12px 14px; background: var(--surface-2); }
+.feel-card[open] summary { margin-bottom: 0; border-bottom: 1px solid var(--line); }
+.feel-card summary::after { top: 50%; transform: translateY(-50%); right: 14px; font-size: 16px; }
+.feel-title { display: flex; align-items: center; gap: 8px; font-size: 17px; }
+.feel-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--disc, var(--accent)); flex: none; }
+.feel-sum { padding-left: 20px; }
+.feel-body { padding: 4px 12px 12px; }
+.feel-group-label {
+  margin: 12px 2px 6px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--disc, var(--accent));
+}
+.feel-group-label small { color: var(--text-2); font-weight: 500; text-transform: none; letter-spacing: 0; margin-left: 4px; }
+.feel-q { border-top: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+.feel-card textarea { margin-top: 6px; }
+.feel-past { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
+
+/* ---------- v1.8: automatic backup ---------- */
+.bk-box { background: var(--surface); border-radius: 12px; padding: 12px; }
+.bk-status { font-size: 14px; line-height: 1.4; padding: 10px 12px; border-radius: 10px; background: var(--bg); border-left: 4px solid var(--good); margin-bottom: 8px; }
+.bk-status.warn { border-left-color: var(--warn); }
+.bk-status.bad { border-left-color: var(--bad); color: #ffd7d7; }
+.bk-setup { margin-top: 6px; }
+.bk-setup summary { cursor: pointer; font-weight: 600; padding: 8px 0; color: var(--accent); }
+.bk-steps { font-size: 14px; padding-left: 20px; margin: 6px 0; line-height: 1.45; }
+.bk-steps ul { padding-left: 18px; margin: 4px 0; font-size: 13px; color: var(--text-2); }
+.bk-steps a { color: var(--accent); word-break: break-all; }
+.bk-steps code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+.bk-setup .btn.wide { margin-top: 8px; }
+input[type="password"] { min-height: 44px; padding: 6px 8px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); width: 100%; color: var(--text); font: inherit; }
+.feel-card summary { position: relative; }

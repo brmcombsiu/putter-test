@@ -7,7 +7,7 @@ An offline tracker for an indoor putting test (two-disc pairs per station). Plai
 **Test grid:** your discs (2–8, default 5) × 4 distances (20/25/30/35 ft) × 5 rounds (**Full**) or 3 rounds (**Quick**). With 5 discs that's **100 pairs (200 putts)** in Full and **60 pairs (120 putts)** in Quick.
 **Scoring:** 1st-putt make = 2, 2nd-putt make = 1, both = 3. Max per disc: 15 per distance and 60 total in Full; 9 per distance and 36 total in Quick.
 
-**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.7.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
+**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.8.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
 
 Default discs: JK Pro Aviar · KC Pro Aviar · Gateway Wizard · Dynamic Discs Judge · Discraft Focus. Change them in **Settings**.
 
@@ -84,11 +84,22 @@ Ties are broken by 1st-putt makes, then the feel score (Feel tab), then fewer sp
 - "Include current test" adds the unsaved test in progress. It's off by default because a half-finished test gets scaled up to 60 and can skew the numbers.
 - Discs you've removed still show in Trends from the tests they were in.
 
-**Feel tab:** scores tell you which disc goes in most; feel tells you which one you'll trust in a league round.
+**Feel tab:** each disc is its own colour-coded card (tap to open or close), with Ratings and Details in separate boxes. Scores tell you which disc goes in most; feel tells you which one you'll trust in a league round.
 - Rate each disc 1–5 (Poor → Great) on **Release**, **Grip & comfort**, **Flight** and **Confidence**. The average is the disc's **feel score**.
 - **Quick tags** (Comfortable, Slick, Fades early, Rim too deep…), **Your 2 copies match?**, extra **spit-outs** you forgot to tag, and notes.
 - At the top, a **verdict** compares score and feel (e.g. "Close call: A leads by only 2 of 60 pts… B feels better, so it's a fair pick too") and a table of score, 1st %, feel and spit-outs.
 - Each disc card shows your ratings, tags and notes from earlier tests. Feel is saved with each test and shown in Trends.
+
+**Automatic backup (off the phone):** Settings → *Automatic backup* copies all your data to a **private GitHub repository** you own, so you never have to export JSON by hand.
+- **Setup, once per phone:**
+  1. Create a private repository, e.g. `putter-data`.
+  2. Create a fine-grained token at github.com/settings/personal-access-tokens/new. Under *Only select repositories*, pick that repository. Give it **Contents: Read and write**.
+  3. Paste the repository name and the token into the app and tap **Connect**.
+- **When it backs up:** a couple of minutes after you log putts (at most once every 2 minutes), straight away when a test finishes, when you start a new test, or when you leave the app. When there's no signal, it catches up once you're back online.
+- **What gets saved:** it writes one file, `putter-test-backup.json`. Each backup is a commit, so every earlier version stays in the repository's history.
+- **When it won't back up:** if nothing changed. It also never replaces the backup automatically with an empty phone, or with one that has fewer saved tests than the backup (e.g. after *Erase everything*). It pauses and asks instead: **Back up now** replaces the backup, **Restore from backup** loads it.
+- **New phone:** connect the same repository and the app offers to load the backup.
+- **Token:** it's stored only on the phone, in a separate storage key. It never goes in backups or JSON exports, and it can only reach the one repository. If it expires, the status turns red; make a new token and connect again.
 
 **Settings tab**
 - **Discs in this test:** add a disc (name plus an optional short button label), remove one (✕), rename one (✎) or move one up or down (▲▼).

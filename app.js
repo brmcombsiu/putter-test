@@ -5,7 +5,7 @@
    (default: 5 discs = 100 pairs). Data lives in localStorage.
    ========================================================= */
 
-const APP_VERSION = '1.7.0'; // keep in step with CACHE in sw.js
+const APP_VERSION = '1.8.0'; // keep in step with CACHE in sw.js
 const DEFAULT_MOLDS = [
   { name: 'JK Pro Aviar',        short: 'JK Aviar' },
   { name: 'KC Pro Aviar',        short: 'KC Aviar' },
@@ -305,14 +305,18 @@ let saveWarned = false;
 function syncFinished() {
   const list = Object.values(S.entries);
   if (list.length >= totalSlots() && list.length) {
-    if (!S.finishedAt) S.finishedAt = Math.max(...list.map((e) => e.ts));
+    if (!S.finishedAt) { S.finishedAt = Math.max(...list.map((e) => e.ts)); justFinished = true; }
   } else {
     S.finishedAt = null;
   }
 }
 
+let justFinished = false;
 function save() {
   syncFinished();
+  const urgent = justFinished;
+  justFinished = false;
+  if (typeof backupSoon === 'function') backupSoon(urgent); // off-phone copy (if set up)
   if (!STORAGE_OK) return; // banner explains; data stays in memory
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify(S));
@@ -1188,16 +1192,19 @@ function renderFeel() {
     const past = pastFeel(st.mold.name);
     const done = FEEL_RATINGS.filter((r) => f[r.k]).length;
     return `
-    <details class="feel-card" data-m="${st.m}" ${done < FEEL_RATINGS.length ? 'open' : ''}>
+    <details class="feel-card" data-m="${st.m}" style="--disc:${PALETTE[st.m] || OTHER_COLOR}" ${done < FEEL_RATINGS.length ? 'open' : ''}>
       <summary>
-        <span class="feel-title">${esc(st.mold.name)}</span>
+        <span class="feel-title"><i class="feel-dot"></i>${esc(st.mold.name)}</span>
         <span class="feel-sum">${st.feel ? `Feel <b>${st.feel.toFixed(1)}</b>/5` : '<i>not rated</i>'} · #${st.rank} on score${st.n ? ` (${st.total}/${st.n * 3})` : ''}</span>
       </summary>
+      <div class="feel-body">
+      <div class="feel-group-label">Ratings <small>${done}/${FEEL_RATINGS.length} done</small></div>
       ${FEEL_RATINGS.map((r) => `
       <div class="feel-q">
         <div class="feel-q-head"><b>${r.label}</b><small>${r.hint}</small></div>
         <div class="rate">${ratingPills(r.k, f[r.k])}</div>
       </div>`).join('')}
+      <div class="feel-group-label">Details</div>
       <div class="feel-q">
         <div class="feel-q-head"><b>Quick tags</b><small>Tap any that fit</small></div>
         <div class="tags">${FEEL_TAGS.map(([t, good]) => `<button data-act="tag" data-v="${esc(t)}" class="${good ? 'good' : 'bad'}" aria-pressed="${f.tags.includes(t)}">${esc(t)}</button>`).join('')}</div>
@@ -1214,10 +1221,14 @@ function renderFeel() {
           <button data-act="spit" data-v="1" aria-label="More extra spit-outs">+</button>
         </div>
       </div>
+      <div class="feel-q">
+      <div class="feel-q-head"><b>Notes</b></div>
       <textarea data-act="notes" placeholder="Notes: anything you'd want to remember next time (e.g. 'great at 20, floats past the pole at 35')">${esc(f.notes)}</textarea>
+      </div>
       ${past.length ? `<div class="feel-past"><b>Earlier tests</b>${past.map(({ h, r }) => `
         <div class="feel-past-row"><span>${esc(h.label || fmtDate(h.start))} · score ${r.total}/${DISTS.length * h.rounds * 3}${r.feel ? ` · feel ${r.feel.toFixed(1)}` : ''}</span>
         ${r.tags && r.tags.length ? `<small>${r.tags.map(esc).join(' · ')}</small>` : ''}${r.notes ? `<small>“${esc(r.notes)}”</small>` : ''}</div>`).join('')}</div>` : ''}
+      </div>
     </details>`;
   }).join('');
 }
@@ -1577,10 +1588,15 @@ function exportHistoryCSV() {
   shareOrDownload(`putter-history-${today()}.csv`, buildHistoryCSV(), 'text/csv');
 }
 
-function exportJSON() {
+function backupData() {
   const { undo: _u, ...data } = S;
   data.exported = new Date().toISOString();
   data.appVersion = APP_VERSION;
+  return data;
+}
+
+function exportJSON() {
+  const data = backupData();
   shareOrDownload(`putter-test-backup-${today()}.json`, JSON.stringify(data, null, 2), 'application/json');
 }
 
@@ -1603,6 +1619,269 @@ function importJSON(file) {
   reader.readAsText(file);
 }
 
+/* ---------------- automatic backup to a private GitHub repository ---------------- */
+
+// Settings (incl. the access token) live in their own localStorage key, so they are
+// never inside the backup file or a JSON export.
+const BK_KEY = 'putterTest.backup';
+const BK_FILE = 'putter-test-backup.json';
+const BK_GAP = 2 * 60 * 1000;   // at most one automatic backup every 2 minutes while logging
+const BK_QUIET = 20 * 1000;     // ...and only after 20 s without changes
+const bk = {
+  cfg: { repo: '', token: '', on: true, sha: null, last: 0, err: '', remoteTests: 0, paused: '' },
+  timer: null, busy: false, dirty: false,
+};
+try { Object.assign(bk.cfg, JSON.parse(localStorage.getItem(BK_KEY) || '{}')); } catch (_) { /* keep defaults */ }
+const bkReady = () => !!(bk.cfg.repo && bk.cfg.token);
+const saveBk = () => { try { localStorage.setItem(BK_KEY, JSON.stringify(bk.cfg)); } catch (_) { /* storage off */ } };
+// Fingerprint of the data worth backing up (ignores which slot is selected and the undo list).
+function dataHash() {
+  const { undo: _u, sel: _s, ...d } = S;
+  const str = JSON.stringify(d);
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36) + ':' + str.length;
+}
+const hasData = (st) => Object.keys(st.entries || {}).length > 0 || (st.history || []).length > 0;
+
+function ghFetch(path, opts = {}) {
+  return fetch(`https://api.github.com/repos/${bk.cfg.repo}${path}`, {
+    ...opts,
+    cache: 'no-store',
+    headers: {
+      Authorization: `Bearer ${bk.cfg.token}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      ...(opts.headers || {}),
+    },
+  });
+}
+
+function ghError(status, what) {
+  if (status === 401) return 'GitHub rejected the token (expired or mistyped). Make a new one and connect again.';
+  if (status === 403) return `The token isn't allowed to ${what}. It needs Contents: Read and write on this repository.`;
+  if (status === 404) return 'Repository not found. Check the name, and that the token was given access to it.';
+  return `GitHub error ${status}. Will try again later.`;
+}
+
+function toB64(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+const fromB64 = (b64) => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, '')), (ch) => ch.charCodeAt(0)));
+
+// Read the backup file: { data, sha } or null if there's none yet.
+async function readRemote() {
+  const res = await ghFetch(`/contents/${BK_FILE}`);
+  if (res.status === 404) {
+    const repo = await ghFetch('');
+    if (!repo.ok) throw new Error(ghError(repo.status, 'read this repository'));
+    return null;
+  }
+  if (!res.ok) throw new Error(ghError(res.status, 'read this repository'));
+  const meta = await res.json();
+  let text = meta.content ? fromB64(meta.content) : '';
+  if (!text && meta.size) { // over 1 MB: fetch the raw file
+    const raw = await ghFetch(`/contents/${BK_FILE}`, { headers: { Accept: 'application/vnd.github.raw+json' } });
+    if (!raw.ok) throw new Error(ghError(raw.status, 'read this repository'));
+    text = await raw.text();
+  }
+  return { data: JSON.parse(text), sha: meta.sha };
+}
+
+function backupSoon(urgent) {
+  if (!bkReady() || !bk.cfg.on) return;
+  bk.dirty = true;
+  clearTimeout(bk.timer);
+  const wait = urgent ? 0 : Math.max(BK_QUIET, bk.cfg.last + BK_GAP - Date.now());
+  bk.timer = setTimeout(() => backupNow(false), wait);
+}
+
+// Write the backup. Automatic runs refuse anything that could wipe a better backup.
+async function backupNow(manual) {
+  if (!bkReady()) return false;
+  if (!manual && !bk.cfg.on) return false;
+  if (!navigator.onLine) { bk.cfg.err = ''; renderBackup('offline'); return false; }
+  if (!manual) {
+    if (!hasData(S)) { bk.dirty = false; renderBackup(); return false; } // never replace a backup with nothing
+    let why = '';
+    if (S.history.length < bk.cfg.remoteTests) why = `This phone has fewer saved tests (${S.history.length}) than the backup (${bk.cfg.remoteTests}).`;
+    if (why) { bk.cfg.paused = why; saveBk(); renderBackup(); return false; }
+  }
+  const hash = dataHash();
+  if (!manual && hash === bk.cfg.hash && !bk.cfg.err) { bk.dirty = false; renderBackup(); return true; } // nothing new
+  if (bk.busy) { bk.dirty = true; return false; }
+  bk.busy = true;
+  bk.dirty = false;
+  renderBackup('saving');
+  const body = (sha) => JSON.stringify({
+    message: `Backup: ${Object.keys(S.entries).length}/${totalSlots()} pairs, ${S.history.length} saved test${S.history.length === 1 ? '' : 's'}`,
+    content: toB64(JSON.stringify(backupData(), null, 1)),
+    ...(sha ? { sha } : {}),
+  });
+  try {
+    let res = await ghFetch(`/contents/${BK_FILE}`, { method: 'PUT', body: body(bk.cfg.sha) });
+    if (res.status === 409 || res.status === 422 || (res.status === 404 && bk.cfg.sha)) {
+      // our idea of the file's version is out of date: look it up and try once more
+      const cur = await ghFetch(`/contents/${BK_FILE}`);
+      bk.cfg.sha = cur.ok ? (await cur.json()).sha : null;
+      res = await ghFetch(`/contents/${BK_FILE}`, { method: 'PUT', body: body(bk.cfg.sha) });
+    }
+    if (!res.ok) throw new Error(ghError(res.status, 'save to this repository'));
+    bk.cfg.sha = (await res.json()).content.sha;
+    bk.cfg.last = Date.now();
+    bk.cfg.err = '';
+    bk.cfg.paused = '';
+    bk.cfg.remoteTests = S.history.length;
+    bk.cfg.hash = hash;
+    saveBk();
+    return true;
+  } catch (err) {
+    bk.dirty = true;
+    const first = !bk.cfg.err;
+    bk.cfg.err = err.message.startsWith('GitHub') || err.message.startsWith('The token') || err.message.startsWith('Repository')
+      ? err.message : 'Couldn\u2019t reach GitHub. Will try again when there\u2019s signal.';
+    saveBk();
+    if (first) toast('⚠ Backup failed: see Settings');
+    return false;
+  } finally {
+    bk.busy = false;
+    renderBackup();
+    if (bk.dirty && !bk.cfg.err) backupSoon(false);
+  }
+}
+
+function applyRemote(data) {
+  const next = normalize(data, false);
+  next.settings = { ...next.settings, keepAwake: S.settings.keepAwake, seenVersion: S.settings.seenVersion,
+    autoMax: S.settings.autoMax, orient: S.settings.orient, hand: S.settings.hand };
+  S = next;
+  bk.cfg.hash = dataHash(); // identical to the backup: no need to write it straight back
+  bk.cfg.last = Date.parse(data.exported) || Date.now();
+  saveBk();
+  save();
+  renderAll();
+}
+
+const describe = (d) => `${Object.keys(d.entries || {}).length} entries in the current test, ${(d.history || []).length} saved test${(d.history || []).length === 1 ? '' : 's'}`;
+
+async function connectBackup() {
+  const repo = $('bkRepo').value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/, '').replace(/\/+$/, '');
+  const token = $('bkToken').value.trim() || bk.cfg.token;
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { alert('Enter the repository as owner/name, e.g. yourname/putter-data'); return; }
+  if (!token) { alert('Paste your GitHub token first.'); return; }
+  Object.assign(bk.cfg, { repo, token, sha: null, err: '', paused: '', on: true, remoteTests: 0, hash: '' });
+  saveBk();
+  renderBackup('saving');
+  try {
+    const info = await ghFetch('');
+    if (!info.ok) throw new Error(ghError(info.status, 'read this repository'));
+    const meta = await info.json();
+    if (!meta.private && !confirm(`${repo} is PUBLIC: anyone could see your putting data. Use it anyway?\n\n(Better: make it private on GitHub.)`)) {
+      bk.cfg.token = ''; saveBk(); renderBackup(); return;
+    }
+    const remote = await readRemote();
+    if (remote) {
+      bk.cfg.sha = remote.sha;
+      bk.cfg.remoteTests = (remote.data.history || []).length;
+      const when = remote.data.exported ? new Date(remote.data.exported).toLocaleString() : 'unknown date';
+      if (hasData(remote.data) && (!hasData(S) || bk.cfg.remoteTests > S.history.length)) {
+        if (confirm(`Found a backup from ${when}\n(${describe(remote.data)}).\n\nLoad it onto this phone? This replaces what's on the phone now (${describe(S)}).`)) {
+          applyRemote(remote.data);
+          toast('Backup loaded ✓');
+        }
+      }
+    }
+    saveBk();
+    $('bkToken').value = '';
+    const ok = await backupNow(false); // same safety checks as any automatic backup
+    toast(ok || !hasData(S) ? 'Automatic backup is on ✓' : 'Connected · see the status above');
+  } catch (err) {
+    bk.cfg.err = err.message.startsWith('GitHub') || err.message.startsWith('The token') || err.message.startsWith('Repository')
+      ? err.message : 'Couldn\u2019t reach GitHub. Check your signal and try again.';
+    saveBk();
+  }
+  renderBackup();
+}
+
+async function restoreBackup() {
+  if (!bkReady()) return;
+  renderBackup('saving');
+  try {
+    const remote = await readRemote();
+    if (!remote) { alert('There is no backup in that repository yet.'); return; }
+    const when = remote.data.exported ? new Date(remote.data.exported).toLocaleString() : 'unknown date';
+    if (!confirm(`Replace everything on this phone (${describe(S)}) with the backup from ${when} (${describe(remote.data)})?`)) return;
+    bk.cfg.sha = remote.sha;
+    bk.cfg.remoteTests = (remote.data.history || []).length;
+    bk.cfg.paused = '';
+    saveBk();
+    applyRemote(remote.data);
+    toast('Backup restored ✓');
+  } catch (err) {
+    alert('Restore failed: ' + err.message);
+  } finally {
+    renderBackup();
+  }
+}
+
+function ago(ts) {
+  const m = Math.round((Date.now() - ts) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h ago`;
+  return new Date(ts).toLocaleDateString();
+}
+
+function renderBackup(state) {
+  const el = $('bkStatus');
+  if (!el) return;
+  const ready = bkReady();
+  $('bkConnected').hidden = !ready;
+  $('bkSetup').open = !ready ? $('bkSetup').open : false;
+  $('bkRepo').value = $('bkRepo').value || bk.cfg.repo;
+  $('bkOn').checked = bk.cfg.on;
+  let cls = '', msg;
+  if (!ready) { msg = 'Not set up. Your data is only on this phone.'; cls = 'warn'; }
+  else if (state === 'saving' || bk.busy) msg = `⏳ Saving to ${esc(bk.cfg.repo)}…`;
+  else if (bk.cfg.err) { msg = `⚠ ${esc(bk.cfg.err)}`; cls = 'bad'; }
+  else if (bk.cfg.paused) { msg = `⏸ Paused. ${esc(bk.cfg.paused)} Tap <b>Back up now</b> to replace the backup, or <b>Restore</b> to load it.`; cls = 'warn'; }
+  else if (!bk.cfg.on) { msg = `Automatic backup is off. Last backup ${bk.cfg.last ? ago(bk.cfg.last) : 'never'}.`; cls = 'warn'; }
+  else if (!hasData(S) && !bk.cfg.last) msg = `✓ Connected to <b>${esc(bk.cfg.repo)}</b>. Backups start after your first putt.`;
+  else if (state === 'offline' || (!navigator.onLine && bk.dirty)) msg = `No signal: will back up when you're online. Last backup ${bk.cfg.last ? ago(bk.cfg.last) : 'never'}.`;
+  else msg = `✓ Backed up ${bk.cfg.last ? ago(bk.cfg.last) : '—'} to <b>${esc(bk.cfg.repo)}</b>${bk.dirty ? ' · newer changes will follow shortly' : ''}`;
+  el.innerHTML = msg;
+  el.className = 'bk-status ' + cls;
+}
+
+function setupBackup() {
+  $('bkConnect').addEventListener('click', connectBackup);
+  $('bkNow').addEventListener('click', async () => {
+    if (!hasData(S) && !confirm('This phone has no data. Replace the backup with an empty one?')) return;
+    if (bk.cfg.paused && !confirm(`${bk.cfg.paused}\n\nReplace the backup with what's on this phone? (Older versions stay in the repository's history.)`)) return;
+    if (await backupNow(true)) toast('Backed up ✓');
+  });
+  $('bkRestore').addEventListener('click', restoreBackup);
+  $('bkOn').addEventListener('change', (ev) => { bk.cfg.on = ev.target.checked; saveBk(); if (bk.cfg.on) backupSoon(true); renderBackup(); });
+  $('bkForget').addEventListener('click', () => {
+    if (!confirm('Disconnect automatic backup? The token is removed from this phone. Your backup stays on GitHub.')) return;
+    Object.assign(bk.cfg, { token: '', sha: null, err: '', paused: '', last: 0, remoteTests: 0, hash: '' });
+    saveBk();
+    renderBackup();
+  });
+  window.addEventListener('online', () => { if (bk.dirty || bk.cfg.err) { bk.cfg.err = ''; backupSoon(true); } renderBackup(); });
+  window.addEventListener('offline', () => renderBackup());
+  // leaving the app (screen off, switching apps): save straight away
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && bk.dirty) backupNow(false); });
+  setInterval(() => { if (currentView === 'settings') renderBackup(); }, 30000);
+  renderBackup();
+  // changes made while offline or before a crash: catch up on launch
+  if (bkReady() && bk.cfg.on && hasData(S)) setTimeout(() => { bk.dirty = true; backupNow(false); }, 3000);
+}
+
 /* ---------------- resets ---------------- */
 
 // Reset 1: save this test to history (Trends), then start fresh. Disc list is kept.
@@ -1623,6 +1902,7 @@ function newTest() {
   S = defaultState(S.history, S.settings, S.molds);
   save();
   renderAll();
+  backupSoon(true);
   toast(n ? `Saved to Trends · new test starts with ${S.molds[S.sel.m].short} at ${DISTS[0]} ft` : 'Fresh test ready');
 }
 
@@ -1871,7 +2151,7 @@ function renderAll() {
   renderEntry();
   if (currentView === 'standings') renderStandings();
   if (currentView === 'trends') renderTrends();
-  if (currentView === 'settings') renderSettings();
+  if (currentView === 'settings') { renderSettings(); renderBackup(); }
   if (currentView === 'log') renderLog();
 }
 
@@ -1965,6 +2245,7 @@ function init() {
   setupMaximize();
   setupRounds();
   setupAbout();
+  setupBackup();
   setInterval(tickTimer, 250);
   renderAll();
   applyWakeLock();
