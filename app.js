@@ -5,6 +5,7 @@
    (default: 5 discs = 100 pairs). Data lives in localStorage.
    ========================================================= */
 
+const APP_VERSION = '1.7.0'; // keep in step with CACHE in sw.js
 const DEFAULT_MOLDS = [
   { name: 'JK Pro Aviar',        short: 'JK Aviar' },
   { name: 'KC Pro Aviar',        short: 'KC Aviar' },
@@ -45,7 +46,26 @@ const maxPerDist = () => rounds() * 3;               // 15 full · 9 quick
 const maxTotal = () => maxPerDist() * DISTS.length;  // 60 full · 36 quick
 const firstMax = () => slotsPerMold();               // 1st putts per disc
 const totalSlots = () => S.molds.length * slotsPerMold();
-const blankFeel = () => ({ clean: null, matched: null, extraSpits: 0, notes: '' });
+const FEEL_RATINGS = [
+  { k: 'clean', label: 'Release', hint: 'Leaves your hand cleanly: no grip-lock, wobble or nose-up' },
+  { k: 'grip', label: 'Grip & comfort', hint: 'Rim depth, plastic and feel suit your hand' },
+  { k: 'flight', label: 'Flight', hint: 'Holds the line you aim at, no early fade or turn' },
+  { k: 'conf', label: 'Confidence', hint: 'How much you trust it on a putt that matters' },
+];
+const RATING_WORDS = ['', 'Poor', 'Meh', 'OK', 'Good', 'Great'];
+const FEEL_TAGS = [
+  ['Comfortable', 1], ['Grippy', 1], ['Flies straight', 1], ['Sticks in chains', 1], ['Easy to aim', 1],
+  ['Slick', 0], ['Wobbles', 0], ['Fades early', 0], ['Turns over', 0], ['Grip-locks', 0],
+  ['Rim too deep', 0], ['Rim too shallow', 0], ['Too stiff', 0], ['Too floppy', 0], ['Spits out', 0],
+];
+const blankFeel = () => ({ clean: null, grip: null, flight: null, conf: null, matched: null, extraSpits: 0, notes: '', tags: [] });
+const rating = (v) => { const x = Number(v); return x >= 1 && x <= 5 ? x : null; };
+// Feel score: average of whichever ratings were given (1–5), or null.
+function feelScore(f) {
+  const vals = f ? FEEL_RATINGS.map((r) => f[r.k]).filter((v) => v) : [];
+  return vals.length ? vals.reduce((a, v) => a + v, 0) / vals.length : null;
+}
+const cleanTags = (t) => (Array.isArray(t) ? t.map(String).filter((x) => FEEL_TAGS.some((ft) => ft[0] === x)) : []);
 const autoShort = (name) => (name.length <= 10 ? name : name.split(/\s+/).pop().slice(0, 10));
 
 function num(v, fallback = 0) {
@@ -129,7 +149,7 @@ function defaultState(history = [], settings = null, molds = DEFAULT_MOLDS) {
     starts,
     entries: {},
     feel: molds.map(blankFeel),
-    settings: settings || { autoAdvance: true, order: 'station', wake: false, includeCurrent: false, autoMax: true, rounds: FULL_ROUNDS, orient: 'landscape', hand: 'right' },
+    settings: settings || { autoAdvance: true, order: 'station', keepAwake: true, seenVersion: '', includeCurrent: false, autoMax: true, rounds: FULL_ROUNDS, orient: 'landscape', hand: 'right' },
     sel: { m: starts[DISTS[0]][0], d: DISTS[0], c: 1 },
     finishedAt: null, // time of the last putt once every slot is filled (stops the timer)
     undo: [],
@@ -149,6 +169,8 @@ function cleanEntry(e, n) {
   };
 }
 
+const roundMap = (o) => Object.fromEntries(CYCLES.map((c) => [c, num(o[c])]));
+
 function cleanSession(h) {
   if (!h || typeof h !== 'object' || !Array.isArray(h.molds)) return null;
   const distMap = (o) => Object.fromEntries(DISTS.map((d) => [d, num(o && o[d])]));
@@ -158,11 +180,19 @@ function cleanSession(h) {
     total: num(m.total), n: num(m.n), first: num(m.first), second: num(m.second),
     spits: num(m.spits), cleanTagged: num(m.cleanTagged),
     byDist: distMap(m.byDist), nByDist: distMap(m.nByDist), firstByDist: distMap(m.firstByDist),
-    clean: m.clean >= 1 && m.clean <= 5 ? Number(m.clean) : null,
+    clean: rating(m.clean), grip: rating(m.grip), flight: rating(m.flight), conf: rating(m.conf),
+    feel: m.feel === null || m.feel === undefined ? feelScore(m) : num(m.feel) || null,
+    tags: cleanTags(m.tags),
     matched: m.matched === 'Y' || m.matched === 'N' ? m.matched : null,
     notes: String(m.notes || ''),
     rank: num(m.rank),
+    byRound: m.byRound && typeof m.byRound === 'object' ? roundMap(m.byRound) : null,
+    nByRound: m.nByRound && typeof m.nByRound === 'object' ? roundMap(m.nByRound) : null,
+    madeByRound: m.madeByRound && typeof m.madeByRound === 'object' ? roundMap(m.madeByRound) : null,
   })).filter((m) => m.name);
+  const x = h.x && typeof h.x === 'object'
+    ? Object.fromEntries(['both', 'none', 'firstMiss', 'comeback', 'firstMade', 'followUp', 'bestStreak', 'pairs'].map((k) => [k, num(h.x[k])]))
+    : null;
   return {
     id: String(h.id || Date.now().toString(36)),
     label: String(h.label || '').slice(0, 60),
@@ -172,6 +202,7 @@ function cleanSession(h) {
     rounds: num(h.rounds, FULL_ROUNDS),
     slots: num(h.slots, Math.max(molds.length * DISTS.length * num(h.rounds, FULL_ROUNDS), num(h.n))),
     molds,
+    x,
   };
 }
 
@@ -216,19 +247,20 @@ function normalize(raw, keepUndo) {
   if (Array.isArray(raw.feel)) {
     raw.feel.slice(0, n).forEach((f, i) => {
       if (!f) return;
-      const clean = Number(f.clean);
       out.feel[i] = {
-        clean: clean >= 1 && clean <= 5 ? clean : null,
+        clean: rating(f.clean), grip: rating(f.grip), flight: rating(f.flight), conf: rating(f.conf),
         matched: f.matched === 'Y' || f.matched === 'N' ? f.matched : null,
         extraSpits: Math.max(0, num(f.extraSpits)),
         notes: String(f.notes || ''),
+        tags: cleanTags(f.tags),
       };
     });
   }
   if (raw.settings) {
     out.settings.autoAdvance = raw.settings.autoAdvance !== false;
     out.settings.order = raw.settings.order === 'walk' ? 'walk' : 'station';
-    out.settings.wake = !!raw.settings.wake;
+    out.settings.keepAwake = raw.settings.keepAwake !== false; // on unless switched off (older 'wake' ignored)
+    out.settings.seenVersion = String(raw.settings.seenVersion || '');
     out.settings.includeCurrent = raw.settings.includeCurrent === true;
     out.settings.autoMax = raw.settings.autoMax !== false;
     out.settings.rounds = raw.settings.rounds === QUICK_ROUNDS ? QUICK_ROUNDS : FULL_ROUNDS;
@@ -324,6 +356,9 @@ function computeStats() {
     byDist: Object.fromEntries(DISTS.map((d) => [d, 0])),
     nByDist: Object.fromEntries(DISTS.map((d) => [d, 0])),
     firstByDist: Object.fromEntries(DISTS.map((d) => [d, 0])),
+    byRound: Object.fromEntries(CYCLES.map((c) => [c, 0])),
+    nByRound: Object.fromEntries(CYCLES.map((c) => [c, 0])),
+    madeByRound: Object.fromEntries(CYCLES.map((c) => [c, 0])),
   }));
   for (const e of Object.values(S.entries)) {
     const s = stats[e.m];
@@ -333,6 +368,7 @@ function computeStats() {
     s.byDist[e.d] += p; s.nByDist[e.d] += 1;
     if (e.p1) { s.first += 1; s.firstByDist[e.d] += 1; }
     if (e.p2) s.second += 1;
+    s.byRound[e.c] += p; s.nByRound[e.c] += 1; s.madeByRound[e.c] += (e.p1 ? 1 : 0) + (e.p2 ? 1 : 0);
     if (e.spit) s.spitsLogged += 1;
     if (e.clean) s.cleanLogged += 1;
   }
@@ -340,12 +376,13 @@ function computeStats() {
     const f = S.feel[s.m];
     s.spits = s.spitsLogged + (f.extraSpits || 0);
     s.cleanRating = f.clean;
+    s.feel = feelScore(f);
     s.matched = f.matched;
   }
   const ranked = [...stats].sort((a, b) =>
     b.total - a.total ||
     b.first - a.first ||
-    (b.cleanRating || 0) - (a.cleanRating || 0) ||
+    (b.feel || 0) - (a.feel || 0) ||
     a.spits - b.spits ||
     a.m - b.m);
   ranked.forEach((s, i) => { s.rank = i + 1; });
@@ -403,7 +440,7 @@ function totalsCard(t, x, extraStats = '') {
       ${x ? stat('Both made', pct(x.both, x.pairs), `${x.both} pairs`) : ''}
       ${x ? stat('Missed both', pct(x.none, x.pairs), `${x.none} pairs`) : ''}
       ${x ? stat('Comeback', pct(x.comeback, x.firstMiss), `2nd made after 1st miss · ${x.comeback}/${x.firstMiss}`) : ''}
-      ${x ? stat('Longest streak', x.bestStreak, `made in a row · now ${x.current}`) : ''}
+      ${x ? stat('Longest streak', x.bestStreak, `made in a row${x.current !== undefined ? ` · now ${x.current}` : ''}`) : ''}
       ${stat('Spit-outs', t.spits)}
       ${extraStats}
     </div>
@@ -498,7 +535,7 @@ function renderEntry() {
 
   $('undoBtn').disabled = S.undo.length === 0;
   $('autoAdv').checked = S.settings.autoAdvance;
-  $('wakeLock').checked = S.settings.wake;
+  $('wakeLock').checked = S.settings.keepAwake;
   renderWakeStatus();
   renderRoundsSwitch();
   tickTimer();
@@ -535,7 +572,7 @@ function renderStandings() {
   $('chartTotal').innerHTML = stackedChart(ranked);
   $('chartFirst').innerHTML = firstPctChart(ranked);
 
-  const head = ['Disc', ...DISTS.map((d) => d + ' ft'), 'Total', 'Total %', `1st /${firstMax()}`, '1st %', '2nd', 'Spits', 'Clean'];
+  const head = ['Disc', ...DISTS.map((d) => d + ' ft'), 'Total', 'Total %', `1st /${firstMax()}`, '1st %', '2nd', 'Spits', 'Feel'];
   $('standTable').innerHTML =
     `<thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>` +
     ranked.map((s) => `<tr>
@@ -547,7 +584,7 @@ function renderStandings() {
       <td>${pct(s.first, s.n)}</td>
       <td>${s.second}</td>
       <td>${s.spits}</td>
-      <td>${s.cleanRating || '–'}</td>
+      <td>${s.feel ? s.feel.toFixed(1) : '–'}</td>
     </tr>`).join('') + '</tbody>';
 }
 
@@ -617,8 +654,7 @@ function setupChartTips() {
     tip.style.left = left + 'px';
     tip.style.top = top + 'px';
   };
-  for (const id of ['chartTotal', 'chartFirst', 'chartTrend']) {
-    const el = $(id);
+  for (const el of document.querySelectorAll('.chart')) {
     el.addEventListener('pointerdown', show);
     el.addEventListener('pointermove', (ev) => { if (ev.pointerType === 'mouse') show(ev); });
     // touch fires pointerleave on lift, so only a mouse hides on leave; taps elsewhere hide it
@@ -650,9 +686,13 @@ function summarizeCurrent(label) {
       total: st.total, n: st.n, first: st.first, second: st.second,
       spits: st.spits, cleanTagged: st.cleanLogged,
       byDist: { ...st.byDist }, nByDist: { ...st.nByDist }, firstByDist: { ...st.firstByDist },
-      clean: st.cleanRating, matched: st.matched, notes: S.feel[st.m].notes,
+      clean: S.feel[st.m].clean, grip: S.feel[st.m].grip, flight: S.feel[st.m].flight, conf: S.feel[st.m].conf,
+      feel: st.feel, tags: [...S.feel[st.m].tags],
+      matched: st.matched, notes: S.feel[st.m].notes,
       rank: st.rank,
+      byRound: { ...st.byRound }, nByRound: { ...st.nByRound }, madeByRound: { ...st.madeByRound },
     })),
+    x: entryExtras(),
   };
 }
 
@@ -695,6 +735,28 @@ function sessionMetric(rec, metric) {
   return rec.nByDist[d] ? (rec.byDist[d] / (rec.nByDist[d] * 3)) * 100 : null;
 }
 
+const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+const sdev = (a) => {
+  if (a.length < 2) return null;
+  const m = mean(a);
+  return Math.sqrt(a.reduce((x, v) => x + (v - m) ** 2, 0) / (a.length - 1));
+};
+// Round-by-round make counts for one saved test (null for tests saved before v1.7).
+function roundRows(h) {
+  if (!h.molds.some((r) => r.nByRound)) return null;
+  return CYCLES.slice(0, h.rounds).map((c) => {
+    let n = 0, made = 0, pts = 0;
+    for (const r of h.molds) if (r.nByRound) { n += r.nByRound[c]; made += r.madeByRound[c]; pts += r.byRound[c]; }
+    return { c, n, made, pts };
+  });
+}
+// How much a disc's points % swings between rounds inside one test (SD, 0–1).
+function discRoundSd(r) {
+  if (!r || !r.nByRound) return null;
+  const vals = CYCLES.filter((c) => r.nByRound[c] > 0).map((c) => r.byRound[c] / (r.nByRound[c] * 3));
+  return sdev(vals);
+}
+
 function allTimeStats(sessions, ents) {
   const rows = ents.map((ent) => {
     const recs = sessions.map((h) => h.molds.find((x) => x.name === ent.name)).map((r) => (r && r.n ? r : null));
@@ -719,7 +781,10 @@ function allTimeStats(sessions, ents) {
       const fd = played.reduce((a, r) => a + r.firstByDist[d], 0);
       return [d, { pts: nd ? pd / (nd * 3) : null, first: nd ? fd / nd : null }];
     }));
-    const cleans = played.map((r) => r.clean).filter(Boolean);
+    const feels = played.map((r) => r.feel).filter(Boolean);
+    const roundSds = played.map(discRoundSd).filter((v) => v !== null);
+    const places = [0, 0, 0, 0];
+    played.forEach((r) => { places[Math.min(Math.max(r.rank, 1), 4) - 1] += 1; });
     return {
       ent,
       tests: played.length,
@@ -730,7 +795,10 @@ function allTimeStats(sessions, ents) {
       worst: scores.length ? Math.min(...scores) : null,
       last3: last3.length ? last3.reduce((a, v) => a + v, 0) / last3.length : null,
       firstPct: n ? sum('first') / n : null,
-      clean: cleans.length ? cleans.reduce((a, v) => a + v, 0) / cleans.length : null,
+      feel: mean(feels),
+      roundSd: mean(roundSds),
+      places,
+      scores,
       distPct,
     };
   }).filter((r) => r.tests > 0);
@@ -770,7 +838,33 @@ function renderTrends() {
       extra += stat('Latest vs avg', `${last.v >= avg ? '▲ +' : '▼ '}${Math.round((last.v - avg) * 100)}%`, `your avg is ${p0(avg)} per test`);
     }
   }
-  $('myAllTime').innerHTML = sessions.length ? totalsCard(all, null, extra) : '';
+  // consistency (you, all discs)
+  const testSd = sdev(perTest.map((q) => q.v));
+  if (testSd !== null) extra += stat('Test-to-test swing', `±${Math.round(testSd * 100)}%`, 'how much your make % changes between tests');
+  const rr = sessions.map(roundRows).filter(Boolean);
+  const roundSd = mean(rr.map((rows) => sdev(rows.filter((q) => q.n).map((q) => q.made / (q.n * 2)))).filter((v) => v !== null));
+  if (roundSd !== null) extra += stat('Round-to-round swing', `±${Math.round(roundSd * 100)}%`, 'within a test, averaged');
+  if (rr.length) {
+    const sumR = (pick) => rr.reduce((a, rows) => { const q = pick(rows); return { n: a.n + q.n, made: a.made + q.made }; }, { n: 0, made: 0 });
+    const r1 = sumR((rows) => rows[0]), rl = sumR((rows) => rows[rows.length - 1]);
+    if (r1.n && rl.n) {
+      const diff = Math.round((rl.made / (rl.n * 2) - r1.made / (r1.n * 2)) * 100);
+      extra += stat('Warm-up / fatigue', `${diff >= 0 ? '▲ +' : '▼ '}${diff}%`, `round 1 ${pct(r1.made, r1.n * 2)} → last round ${pct(rl.made, rl.n * 2)}`);
+    }
+  }
+  const d0 = all.byD[DISTS[0]], dN = all.byD[DISTS[DISTS.length - 1]];
+  if (d0.n && dN.n) {
+    const drop = ((d0.first + d0.second) / (d0.n * 2) - (dN.first + dN.second) / (dN.n * 2)) / (DISTS.length - 1);
+    extra += stat('Distance drop-off', `${Math.round(drop * 100)}%`, 'make % lost per 5 ft');
+  }
+  // pair extras from tests saved with v1.7+
+  const xs = sessions.map((h) => h.x).filter((x) => x && x.pairs);
+  const ax = xs.length ? xs.reduce((a, x) => {
+    for (const k of ['pairs', 'both', 'none', 'firstMiss', 'comeback']) a[k] += x[k];
+    a.bestStreak = Math.max(a.bestStreak, x.bestStreak);
+    return a;
+  }, { pairs: 0, both: 0, none: 0, firstMiss: 0, comeback: 0, bestStreak: 0 }) : null;
+  $('myAllTime').innerHTML = sessions.length ? totalsCard(all, ax, extra) : '';
   $('allTimeCards').innerHTML = ranked.map((r) => {
     const trend = r.slope === null ? '' : ` · Trend ${r.slope >= 0 ? '▲ +' : '▼ '}${r.slope.toFixed(1)}/test`;
     return `
@@ -779,7 +873,8 @@ function renderTrends() {
       <div class="card-name"><i class="chip" style="background:${r.ent.color}"></i>${esc(r.ent.name)}</div>
       <div class="card-score">${f1(r.avg)}<small> avg</small></div>
       <div class="card-meta">${r.tests} test${r.tests === 1 ? '' : 's'} · ${r.wins} win${r.wins === 1 ? '' : 's'} · avg rank ${f1(r.avgRank)} · 1st-putt ${p0(r.firstPct)}</div>
-      <div class="card-meta wide">Best ${f1(r.best)} · Worst ${f1(r.worst)} · Last 3 ${f1(r.last3)} · ±${f1(r.sd)}${trend}</div>
+      <div class="card-meta wide">Best ${f1(r.best)} · Worst ${f1(r.worst)} · Last 3 ${f1(r.last3)}${trend}</div>
+      <div class="card-meta wide">Consistency: ${r.sd === null ? 'needs 2+ tests' : `±${f1(r.sd)} pts between tests`}${r.roundSd !== null ? ` · ±${Math.round(r.roundSd * 100)}% between rounds` : ''}${r.feel ? ` · Feel ${r.feel.toFixed(1)}/5` : ''}</div>
       <div class="card-splits">${DISTS.map((d) => `<div class="split"><span>${d} ft</span>${p0(r.distPct[d].pts)}<span>1st ${p0(r.distPct[d].first)}</span></div>`).join('')}</div>
     </div>`;
   }).join('');
@@ -798,6 +893,16 @@ function renderTrends() {
   $('trendLegend').innerHTML = shown.map((e) => `<span><i style="background:${e.color}"></i>${esc(e.short)}</span>`).join('');
   $('chartTrend').innerHTML = sessions.length ? trendChart(sessions, shown, metric) : '<p class="fine">Nothing to chart yet.</p>';
 
+  const need = (msg) => `<p class="fine">${msg}</p>`;
+  $('chartDistTrend').innerHTML = sessions.length ? distTrendChart(sessions) : need('Nothing to chart yet.');
+  $('distTrendLegend').innerHTML = sessions.length ? `<span><i style="background:#f2f4f7"></i>All distances</span>` +
+    DISTS.map((d, i) => `<span><i style="background:${DIST_COLORS[i]}"></i>${d} ft</span>`).join('') : '';
+  $('chartRounds').innerHTML = rr.length ? roundChart(rr) : need('Shows once you save a test with this version (round-by-round results are saved from v1.7 on).');
+  $('chartConsistency').innerHTML = ranked.length ? consistencyChart(ranked) : need('Nothing to chart yet.');
+  $('chartHeat').innerHTML = ranked.length ? heatChart(ranked) : need('Nothing to chart yet.');
+  $('chartPlaces').innerHTML = ranked.length ? placesChart(ranked) : need('Nothing to chart yet.');
+  $('placesLegend').innerHTML = ranked.length ? PLACE_COLORS.map((c, i) => `<span><i style="background:${c}"></i>${PLACE_LABELS[i]}</span>`).join('') : '';
+
   $('sessionList').innerHTML = [...S.history].reverse().map((h) => {
     const order = [...h.molds].sort((a, b) => a.rank - b.rank);
     const w = order[0];
@@ -808,8 +913,8 @@ function renderTrends() {
         <span class="log-sub">${fmtDate(h.start)} · ${h.n}/${h.slots}${h.n < h.slots ? ' (partial)' : ''} · You ${(() => { const o = overallFrom(h.molds); return pct(o.made, o.putts); })()} made · Winner ${w ? sn(w) + ' ' + w.total + '/' + (DISTS.length * h.rounds * 3) : '–'}${h.rounds === QUICK_ROUNDS ? ' · Quick' : ''}${h.end > h.start ? ' · ' + fmtDuration(h.end - h.start) : ''}</span>
       </summary>
       <table class="stand-table">
-        <thead><tr><th>Disc</th>${DISTS.map((d) => `<th>${d}</th>`).join('')}<th>Total</th><th>1st</th><th>Clean</th></tr></thead>
-        <tbody>${order.map((r) => `<tr><td>${r.rank}. ${sn(r)}</td>${DISTS.map((d) => `<td>${r.byDist[d]}</td>`).join('')}<td><b>${r.total}</b></td><td>${r.first}/${r.n}</td><td>${r.clean || '–'}</td></tr>`).join('')}</tbody>
+        <thead><tr><th>Disc</th>${DISTS.map((d) => `<th>${d}</th>`).join('')}<th>Total</th><th>1st</th><th>Feel</th></tr></thead>
+        <tbody>${order.map((r) => `<tr><td>${r.rank}. ${sn(r)}</td>${DISTS.map((d) => `<td>${r.byDist[d]}</td>`).join('')}<td><b>${r.total}</b></td><td>${r.first}/${r.n}</td><td>${r.feel ? r.feel.toFixed(1) : '–'}</td></tr>`).join('')}</tbody>
       </table>
       <div class="dlg-actions">
         <button class="btn" data-act="rename" data-id="${esc(h.id)}">Rename</button>
@@ -828,43 +933,184 @@ function trendValue(h, ent, metric) {
   return sessionMetric(h.molds.find((x) => x.name === ent.name), metric);
 }
 
-function trendChart(sessions, ents, metric) {
+// Shared line chart: one point per saved test, any number of series.
+function lineChart({ labels, series, yMax, ticks, fmt, tipHead }) {
   const W = 360, H = 210, L = 34, R = 12, T = 10, B = 28;
-  const isPts = metric === 'total';
-  const yMax = isPts ? NORM_TOTAL : 100;
-  const ticks = isPts ? [0, 15, 30, 45, 60] : [0, 25, 50, 75, 100];
-  const n = sessions.length;
+  const n = labels.length;
   const xAt = (i) => (n === 1 ? L + (W - L - R) / 2 : L + (i * (W - L - R)) / (n - 1));
   const yAt = (v) => T + (1 - v / yMax) * (H - T - B);
   let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
   for (const t of ticks) {
     svg += `<line class="grid" x1="${L}" x2="${W - R}" y1="${yAt(t)}" y2="${yAt(t)}"/>`;
-    svg += `<text class="muted" x="${L - 5}" y="${yAt(t) + 4}" text-anchor="end">${t}${isPts ? '' : '%'}</text>`;
+    svg += `<text class="muted" x="${L - 5}" y="${yAt(t) + 4}" text-anchor="end">${fmt(t, true)}</text>`;
   }
   const every = Math.ceil(n / 6);
-  sessions.forEach((h, i) => {
+  labels.forEach((lab, i) => {
     if (i % every === 0 || i === n - 1) {
       const anchor = n > 1 && i === 0 ? 'start' : n > 1 && i === n - 1 ? 'end' : 'middle';
-      svg += `<text class="muted" x="${xAt(i)}" y="${H - 8}" text-anchor="${anchor}">${h.current ? 'Now' : fmtShort(h.start)}</text>`;
+      svg += `<text class="muted" x="${xAt(i)}" y="${H - 8}" text-anchor="${anchor}">${lab}</text>`;
     }
   });
-  for (const ent of ents) {
-    const pts = sessions.map((h, i) => {
-      const v = trendValue(h, ent, metric);
-      return v === null ? null : [xAt(i), yAt(v)];
-    });
+  for (const se of series) {
+    const pts = se.vals.map((v, i) => (v === null || v === undefined ? null : [xAt(i), yAt(Math.min(v, yMax))]));
     let d = '';
     pts.forEach((q, i) => { if (q) d += `${d && pts[i - 1] ? 'L' : 'M'}${q[0].toFixed(1)},${q[1].toFixed(1)}`; });
-    if (d) svg += `<path d="${d}" fill="none" stroke="${ent.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
-    for (const q of pts) if (q) svg += `<circle cx="${q[0]}" cy="${q[1]}" r="4" fill="${ent.color}" stroke="#1c1f24" stroke-width="2"/>`;
+    if (d) svg += `<path d="${d}" fill="none" stroke="${se.color}" stroke-width="${se.width || 2}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    for (const q of pts) if (q) svg += `<circle cx="${q[0]}" cy="${q[1]}" r="${se.r || 4}" fill="${se.color}" stroke="#1c1f24" stroke-width="2"/>`;
   }
   const colW = n === 1 ? W - L - R : (W - L - R) / (n - 1);
-  sessions.forEach((h, i) => {
-    const vals = ents.map((ent) => ({ ent, v: trendValue(h, ent, metric) }))
-      .filter((x) => x.v !== null).sort((a, b) => b.v - a.v);
-    const tip = `<b>${esc(h.label || fmtDate(h.start))}</b>${h.n < h.slots ? ` <small>(${h.n}/${h.slots})</small>` : ''}<br>` +
-      vals.map((x) => `<i class="chip" style="background:${x.ent.color}"></i>${esc(x.ent.short)}: ${isPts ? x.v.toFixed(1) : Math.round(x.v) + '%'}`).join('<br>');
+  labels.forEach((_, i) => {
+    const vals = series.map((se) => ({ se, v: se.vals[i] })).filter((x) => x.v !== null && x.v !== undefined);
+    if (!vals.length) return;
+    const tip = tipHead(i) + '<br>' + vals.map((x) => `<i class="chip" style="background:${x.se.color}"></i>${esc(x.se.label)}: ${fmt(x.v)}`).join('<br>');
     svg += `<rect class="hit" x="${xAt(i) - colW / 2}" y="0" width="${colW}" height="${H}" data-tip="${esc(tip)}"/>`;
+  });
+  return svg + '</svg>';
+}
+
+const testLabel = (h) => (h.current ? 'Now' : fmtShort(h.start));
+const testTip = (h) => `<b>${esc(h.label || fmtDate(h.start))}</b>${h.n < h.slots ? ` <small>(${h.n}/${h.slots})</small>` : ''}`;
+const pctFmt = (v, axis) => (axis ? v + '%' : Math.round(v) + '%');
+
+function trendChart(sessions, ents, metric) {
+  const isPts = metric === 'total';
+  const series = ents.map((ent) => ({ label: ent.short, color: ent.color, vals: sessions.map((h) => trendValue(h, ent, metric)) }));
+  return lineChart({
+    labels: sessions.map(testLabel), series,
+    yMax: isPts ? NORM_TOTAL : 100, ticks: isPts ? [0, 15, 30, 45, 60] : [0, 25, 50, 75, 100],
+    fmt: isPts ? (v, axis) => (axis ? String(v) : v.toFixed(1)) : pctFmt,
+    tipHead: (i) => testTip(sessions[i]),
+  });
+}
+
+// Your make % per test: overall plus one line per distance.
+function distTrendChart(sessions) {
+  const o = sessions.map((h) => overallFrom(h.molds));
+  const series = DISTS.map((d, di) => ({
+    label: `${d} ft`, color: DIST_COLORS[di], width: 1.5, r: 3,
+    vals: o.map((t) => (t.byD[d].n ? ((t.byD[d].first + t.byD[d].second) / (t.byD[d].n * 2)) * 100 : null)),
+  }));
+  series.push({ label: 'All distances', color: '#f2f4f7', width: 3, r: 4.5, vals: o.map((t) => (t.putts ? (t.made / t.putts) * 100 : null)) });
+  return lineChart({ labels: sessions.map(testLabel), series, yMax: 100, ticks: [0, 25, 50, 75, 100], fmt: pctFmt, tipHead: (i) => testTip(sessions[i]) });
+}
+
+// All-time make % by round number: do you warm up, or tire?
+function roundChart(rr) {
+  const tot = CYCLES.map((c) => {
+    let n = 0, made = 0;
+    rr.forEach((rows) => { const q = rows[c - 1]; if (q) { n += q.n; made += q.made; } });
+    return { c, n, made, v: n ? made / (n * 2) : null };
+  }).filter((q) => q.n);
+  const W = 360, H = 170, L = 34, R = 8, T = 18, B = 34;
+  const bw = (W - L - R) / tot.length;
+  const yAt = (v) => T + (1 - v) * (H - T - B);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+    svg += `<line class="grid" x1="${L}" x2="${W - R}" y1="${yAt(t)}" y2="${yAt(t)}"/>`;
+    svg += `<text class="muted" x="${L - 5}" y="${yAt(t) + 4}" text-anchor="end">${t * 100}%</text>`;
+  }
+  tot.forEach((q, i) => {
+    const x = L + i * bw + bw * 0.18, w = bw * 0.64;
+    svg += `<rect x="${x}" y="${yAt(q.v)}" width="${w}" height="${yAt(0) - yAt(q.v)}" rx="4" fill="#338ced"/>`;
+    svg += `<text x="${x + w / 2}" y="${yAt(q.v) - 5}" text-anchor="middle">${Math.round(q.v * 100)}%</text>`;
+    svg += `<text class="muted" x="${x + w / 2}" y="${H - 18}" text-anchor="middle">Round ${q.c}</text>`;
+    svg += `<text class="muted small" x="${x + w / 2}" y="${H - 5}" text-anchor="middle">${q.n * 2} putts</text>`;
+    svg += `<rect class="hit" x="${L + i * bw}" y="0" width="${bw}" height="${H}" data-tip="${esc(`<b>Round ${q.c}</b><br>${q.made} of ${q.n * 2} putts made (${Math.round(q.v * 100)}%)`)}"/>`;
+  });
+  return svg + '</svg>';
+}
+
+// Range plot: worst→best test (line), typical range ±1 SD (band), average (dot).
+function consistencyChart(ranked) {
+  const W = 360, L = 66, R = 56, row = 30, T = 6, A = 18;
+  const H = T + ranked.length * row + A;
+  const x = (v) => L + (Math.max(0, Math.min(NORM_TOTAL, v)) / NORM_TOTAL) * (W - L - R);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  for (const t of [0, 15, 30, 45, 60]) {
+    svg += `<line class="grid" x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H - A}"/>`;
+    svg += `<text class="muted" x="${x(t)}" y="${H - 4}" text-anchor="middle">${t}</text>`;
+  }
+  ranked.forEach((r, i) => {
+    const cy = T + i * row + row / 2;
+    const c = r.ent.color;
+    svg += `<text x="${L - 6}" y="${cy + 4}" text-anchor="end">${esc(r.ent.short)}</text>`;
+    if (r.tests > 1) {
+      svg += `<line x1="${x(r.worst)}" x2="${x(r.best)}" y1="${cy}" y2="${cy}" stroke="${c}" stroke-width="2" stroke-linecap="round" opacity="0.6"/>`;
+      svg += `<rect x="${x(r.avg - r.sd)}" y="${cy - 6}" width="${Math.max(2, x(r.avg + r.sd) - x(r.avg - r.sd))}" height="12" rx="4" fill="${c}" opacity="0.35"/>`;
+    }
+    svg += `<circle cx="${x(r.avg)}" cy="${cy}" r="5.5" fill="${c}" stroke="#1c1f24" stroke-width="2"/>`;
+    svg += `<text x="${W - R + 6}" y="${cy + 4}">${r.tests > 1 ? `±${f1(r.sd)}` : '<tspan class="muted">1 test</tspan>'}</text>`;
+    const tip = `<b>${esc(r.ent.name)}</b> · ${r.tests} test${r.tests === 1 ? '' : 's'}<br>Average ${f1(r.avg)}<br>` +
+      (r.tests > 1 ? `Best ${f1(r.best)} · Worst ${f1(r.worst)}<br>Typical range ${f1(r.avg - r.sd)}–${f1(r.avg + r.sd)}` : 'Needs 2+ tests for a range');
+    svg += `<rect class="hit" x="0" y="${T + i * row}" width="${W}" height="${row}" data-tip="${esc(tip)}"/>`;
+  });
+  return svg + '</svg>';
+}
+
+// Heat map: all-time points % for every disc at every distance.
+function heatChart(ranked) {
+  const cols = [...DISTS.map((d) => ({ key: d, label: `${d} ft` })), { key: 'all', label: 'All' }];
+  const val = (r, k) => {
+    if (k !== 'all') return r.distPct[k].pts;
+    const v = DISTS.map((d) => r.distPct[d].pts).filter((q) => q !== null);
+    return r.avg !== null ? r.avg / NORM_TOTAL : mean(v);
+  };
+  const all = ranked.flatMap((r) => cols.map((c) => val(r, c.key))).filter((v) => v !== null);
+  const lo = Math.min(...all), hi = Math.max(...all);
+  const W = 360, L = 66, row = 30, T = 20, gap = 3;
+  const cw = (W - L) / cols.length;
+  const H = T + ranked.length * row;
+  const mix = (t) => { // dark navy → light blue
+    const a = [0x1e, 0x2f, 0x45], b = [0x9d, 0xc8, 0xf7];
+    return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`;
+  };
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  cols.forEach((c, j) => { svg += `<text class="muted" x="${L + j * cw + cw / 2}" y="13" text-anchor="middle">${c.label}</text>`; });
+  ranked.forEach((r, i) => {
+    const y = T + i * row;
+    svg += `<text x="${L - 6}" y="${y + row / 2 + 4}" text-anchor="end">${esc(r.ent.short)}</text>`;
+    cols.forEach((c, j) => {
+      const v = val(r, c.key);
+      const x = L + j * cw;
+      if (v === null) { svg += `<text class="muted" x="${x + cw / 2}" y="${y + row / 2 + 4}" text-anchor="middle">–</text>`; return; }
+      const t = hi > lo ? (v - lo) / (hi - lo) : 0.5;
+      svg += `<rect x="${x + gap / 2}" y="${y + gap / 2}" width="${cw - gap}" height="${row - gap}" rx="4" fill="${mix(t)}"/>`;
+      svg += `<text x="${x + cw / 2}" y="${y + row / 2 + 4}" text-anchor="middle" fill="${t > 0.55 ? '#0b1220' : '#f2f4f7'}" font-weight="600">${Math.round(v * 100)}%</text>`;
+      const first = c.key === 'all' ? r.firstPct : r.distPct[c.key].first;
+      svg += `<rect class="hit" x="${x}" y="${y}" width="${cw}" height="${row}" data-tip="${esc(`<b>${esc(r.ent.name)}</b> · ${c.label}<br>Points ${Math.round(v * 100)}%<br>1st putt ${p0(first)}`)}"/>`;
+    });
+  });
+  return svg + '</svg>';
+}
+
+const PLACE_COLORS = ['#9dc8f7', '#519ced', '#2370cd', '#3d4654'];
+const PLACE_LABELS = ['1st', '2nd', '3rd', '4th or lower'];
+
+// Stacked bars: how often each disc finished 1st, 2nd, 3rd, lower.
+function placesChart(ranked) {
+  const most = Math.max(...ranked.map((r) => r.tests), 1);
+  const W = 360, L = 66, R = 62, row = 30, bar = 20, T = 6, A = 18;
+  const H = T + ranked.length * row + A;
+  const x = (v) => (v / most) * (W - L - R);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  const step = Math.max(1, Math.ceil(most / 5));
+  for (let t = 0; t <= most; t += step) {
+    svg += `<line class="grid" x1="${L + x(t)}" x2="${L + x(t)}" y1="${T}" y2="${H - A}"/>`;
+    svg += `<text class="muted" x="${L + x(t)}" y="${H - 4}" text-anchor="middle">${t}</text>`;
+  }
+  ranked.forEach((r, i) => {
+    const y = T + i * row + (row - bar) / 2;
+    svg += `<text x="${L - 6}" y="${y + bar / 2 + 4}" text-anchor="end">${esc(r.ent.short)}</text>`;
+    let cx = L;
+    const segs = r.places.map((v, k) => ({ v, k })).filter((g) => g.v);
+    segs.forEach((g, gi) => {
+      const full = x(g.v);
+      svg += `<rect x="${cx}" y="${y}" width="${gi < segs.length - 1 ? Math.max(full - 2, 1) : full}" height="${bar}" rx="3" fill="${PLACE_COLORS[g.k]}"/>`;
+      cx += full;
+    });
+    svg += `<text x="${cx + 6}" y="${y + bar / 2 + 4}">${r.wins}<tspan class="muted"> win${r.wins === 1 ? '' : 's'}</tspan></text>`;
+    const tip = `<b>${esc(r.ent.name)}</b> · ${r.tests} test${r.tests === 1 ? '' : 's'}<br>` + r.places.map((v, k) => `${PLACE_LABELS[k]}: ${v}`).join('<br>');
+    svg += `<rect class="hit" x="0" y="${T + i * row}" width="${W}" height="${row}" data-tip="${esc(tip)}"/>`;
   });
   return svg + '</svg>';
 }
@@ -894,28 +1140,85 @@ function setupTrends() {
 
 /* ---------------- feel view ---------------- */
 
+// Points % on what's been logged, so a half-finished test still compares fairly.
+const scorePct = (st) => (st.n ? st.total / (st.n * 3) : null);
+const ratingPills = (act, val) => [1, 2, 3, 4, 5].map((v) =>
+  `<button data-act="${act}" data-v="${v}" aria-pressed="${val === v}"><b>${v}</b><small>${RATING_WORDS[v]}</small></button>`).join('');
+
+// Plain-language verdict: do the numbers and the feel agree, and does feel matter here?
+function feelVerdict(ranked) {
+  const played = ranked.filter((st) => st.n);
+  const rated = ranked.filter((st) => st.feel);
+  if (!played.length && !rated.length) {
+    return 'Throw a few rounds first, then rate each disc below. Numbers pick the winner; feel decides when the numbers are close.';
+  }
+  if (!rated.length) return 'No discs rated yet. Rate each one below: it takes 10 seconds per disc.';
+  const byFeel = [...rated].sort((a, b) => b.feel - a.feel);
+  const fTop = byFeel[0];
+  if (!played.length) return `<b>${esc(fTop.mold.name)}</b> feels best so far (${fTop.feel.toFixed(1)}/5). Log some putts to see if the numbers agree.`;
+  const a = played[0];
+  if (a === fTop) return `✓ <b>${esc(a.mold.name)}</b> leads on score <i>and</i> feels best (${a.feel.toFixed(1)}/5). Easy pick.`;
+  // gap in points, scaled to this test's full length; ~8% (5 of 60) is within normal test-to-test variation
+  const fGap = Math.max(0, Math.round((scorePct(a) - (scorePct(fTop) || 0)) * maxTotal()));
+  if (fTop.n && fGap <= maxTotal() * 0.08) {
+    return `⚖ Close call: <b>${esc(a.mold.name)}</b> leads by only ${fGap} of ${maxTotal()} pts, which is within normal variation. ` +
+      `<b>${esc(fTop.mold.name)}</b> feels better (${fTop.feel.toFixed(1)} vs ${a.feel ? a.feel.toFixed(1) : 'unrated'}), so it's a fair pick too.`;
+  }
+  return `📊 <b>${esc(a.mold.name)}</b> leads on score. <b>${esc(fTop.mold.name)}</b> feels best (${fTop.feel.toFixed(1)}/5) but trails by ${fGap} of ${maxTotal()} pts: trust the numbers, or test again to see if it closes the gap.`;
+}
+
+function pastFeel(name) {
+  return [...S.history].reverse().map((h) => ({ h, r: h.molds.find((x) => x.name === name) }))
+    .filter((q) => q.r && (q.r.feel || q.r.notes || (q.r.tags && q.r.tags.length))).slice(0, 4);
+}
+
 function renderFeel() {
-  const { stats } = computeStats();
-  $('feelList').innerHTML = stats.map((s) => {
-    const f = S.feel[s.m];
+  const { stats, ranked } = computeStats();
+  $('feelVerdict').innerHTML = feelVerdict(ranked);
+  $('feelCompare').innerHTML = `<thead><tr><th>Disc</th><th>Score</th><th>1st %</th><th>Feel</th><th>Spits</th></tr></thead><tbody>` +
+    ranked.map((st) => `<tr>
+      <td>${st.rank}. ${esc(st.mold.short)}</td>
+      <td>${st.n ? `${st.total}<small class="muted">/${st.n * 3}</small>` : '–'}</td>
+      <td>${pct(st.first, st.n)}</td>
+      <td>${st.feel ? `<span class="feel-bar"><i style="width:${(st.feel / 5) * 100}%"></i></span>${st.feel.toFixed(1)}` : '<span class="muted">–</span>'}</td>
+      <td>${st.spits}</td></tr>`).join('') + '</tbody>';
+
+  $('feelList').innerHTML = stats.map((st) => {
+    const f = S.feel[st.m];
+    const past = pastFeel(st.mold.name);
+    const done = FEEL_RATINGS.filter((r) => f[r.k]).length;
     return `
-    <div class="feel-card" data-m="${s.m}">
-      <h3>${esc(s.mold.name)} <small>#${s.rank} · ${s.total}/${maxTotal()}</small></h3>
-      <div class="feel-row"><span>Clean release</span>
-        <div class="pills">${[1, 2, 3, 4, 5].map((v) => `<button data-act="clean" data-v="${v}" aria-pressed="${f.clean === v}">${v}</button>`).join('')}</div>
+    <details class="feel-card" data-m="${st.m}" ${done < FEEL_RATINGS.length ? 'open' : ''}>
+      <summary>
+        <span class="feel-title">${esc(st.mold.name)}</span>
+        <span class="feel-sum">${st.feel ? `Feel <b>${st.feel.toFixed(1)}</b>/5` : '<i>not rated</i>'} · #${st.rank} on score${st.n ? ` (${st.total}/${st.n * 3})` : ''}</span>
+      </summary>
+      ${FEEL_RATINGS.map((r) => `
+      <div class="feel-q">
+        <div class="feel-q-head"><b>${r.label}</b><small>${r.hint}</small></div>
+        <div class="rate">${ratingPills(r.k, f[r.k])}</div>
+      </div>`).join('')}
+      <div class="feel-q">
+        <div class="feel-q-head"><b>Quick tags</b><small>Tap any that fit</small></div>
+        <div class="tags">${FEEL_TAGS.map(([t, good]) => `<button data-act="tag" data-v="${esc(t)}" class="${good ? 'good' : 'bad'}" aria-pressed="${f.tags.includes(t)}">${esc(t)}</button>`).join('')}</div>
       </div>
-      <div class="feel-row"><span>Matched pair?</span>
-        <div class="pills">${['Y', 'N'].map((v) => `<button data-act="matched" data-v="${v}" aria-pressed="${f.matched === v}">${v}</button>`).join('')}</div>
+      <div class="feel-q feel-inline">
+        <div class="feel-q-head"><b>Your 2 copies match?</b><small>Same weight, plastic and wear. If not, this disc's numbers are less reliable.</small></div>
+        <div class="pills">${[['Y', 'Yes'], ['N', 'No']].map(([v, l]) => `<button data-act="matched" data-v="${v}" aria-pressed="${f.matched === v}">${l}</button>`).join('')}</div>
       </div>
-      <div class="feel-row"><span>Spit-outs: <b>${s.spits}</b><br><small>${s.spitsLogged} logged + extra</small></span>
+      <div class="feel-q feel-inline">
+        <div class="feel-q-head"><b>Spit-outs: ${st.spits}</b><small>${st.spitsLogged} tagged on Entry. Add any you forgot to tag.</small></div>
         <div class="stepper pills">
           <button data-act="spit" data-v="-1" aria-label="Fewer extra spit-outs">−</button>
-          <b>${f.extraSpits}</b>
+          <b>+${f.extraSpits}</b>
           <button data-act="spit" data-v="1" aria-label="More extra spit-outs">+</button>
         </div>
       </div>
-      <textarea data-act="notes" placeholder="Feel notes: grip, flight, rim, how it fits the hand…">${esc(f.notes)}</textarea>
-    </div>`;
+      <textarea data-act="notes" placeholder="Notes: anything you'd want to remember next time (e.g. 'great at 20, floats past the pole at 35')">${esc(f.notes)}</textarea>
+      ${past.length ? `<div class="feel-past"><b>Earlier tests</b>${past.map(({ h, r }) => `
+        <div class="feel-past-row"><span>${esc(h.label || fmtDate(h.start))} · score ${r.total}/${DISTS.length * h.rounds * 3}${r.feel ? ` · feel ${r.feel.toFixed(1)}` : ''}</span>
+        ${r.tags && r.tags.length ? `<small>${r.tags.map(esc).join(' · ')}</small>` : ''}${r.notes ? `<small>“${esc(r.notes)}”</small>` : ''}</div>`).join('')}</div>` : ''}
+    </details>`;
   }).join('');
 }
 
@@ -924,14 +1227,21 @@ function setupFeel() {
   list.addEventListener('click', (ev) => {
     const b = ev.target.closest('button[data-act]');
     if (!b) return;
-    const m = Number(b.closest('.feel-card').dataset.m);
+    const card = b.closest('.feel-card');
+    const m = Number(card.dataset.m);
     const f = S.feel[m];
     const v = b.dataset.v;
-    if (b.dataset.act === 'clean') f.clean = f.clean === Number(v) ? null : Number(v);
-    if (b.dataset.act === 'matched') f.matched = f.matched === v ? null : v;
-    if (b.dataset.act === 'spit') f.extraSpits = Math.max(0, f.extraSpits + Number(v));
+    const act = b.dataset.act;
+    if (FEEL_RATINGS.some((r) => r.k === act)) f[act] = f[act] === Number(v) ? null : Number(v);
+    if (act === 'matched') f.matched = f.matched === v ? null : v;
+    if (act === 'spit') f.extraSpits = Math.max(0, f.extraSpits + Number(v));
+    if (act === 'tag') f.tags = f.tags.includes(v) ? f.tags.filter((t) => t !== v) : [...f.tags, v];
     save();
+    const open = [...list.querySelectorAll('.feel-card')].map((c) => c.open);
+    const y = window.scrollY;
     renderFeel();
+    list.querySelectorAll('.feel-card').forEach((c, i) => { c.open = open[i]; });
+    window.scrollTo(0, y);
   });
   let t;
   list.addEventListener('input', (ev) => {
@@ -1217,14 +1527,15 @@ function buildCSV() {
 
 function buildHistoryCSV() {
   const rows = [['Test', 'Date', 'Pairs Logged', 'Putter Mold', 'Rank', 'Total', ...DISTS.map((d) => `${d} ft`),
-    '1st Putt Makes', '1st Putt %', '2nd Putt Makes', 'Pairs', 'Spit-outs', 'Clean Release (1-5)', 'Matched Pair', 'Feel Notes']];
+    '1st Putt Makes', '1st Putt %', '2nd Putt Makes', 'Pairs', 'Spit-outs', 'Feel Score (1-5)', 'Release (1-5)', 'Grip (1-5)', 'Flight (1-5)', 'Confidence (1-5)', 'Feel Tags', 'Matched Pair', 'Feel Notes']];
   const list = [...S.history];
   if (Object.keys(S.entries).length && !list.some((h) => h.id === S.testId)) list.push(summarizeCurrent('Current test (not saved yet)'));
   for (const h of list) {
     for (const r of [...h.molds].sort((a, b) => a.rank - b.rank)) {
       rows.push([h.label || fmtDate(h.start), new Date(h.start).toISOString().slice(0, 10), h.n, r.name, r.rank, r.total,
         ...DISTS.map((d) => r.byDist[d]), r.first, r.n ? Math.round((r.first / r.n) * 100) : '', r.second, r.n,
-        r.spits, r.clean || '', r.matched || '', r.notes]);
+        r.spits, r.feel ? r.feel.toFixed(1) : '', r.clean || '', r.grip || '', r.flight || '', r.conf || '',
+        (r.tags || []).join('; '), r.matched || '', r.notes]);
     }
   }
   return toCSV(rows);
@@ -1269,6 +1580,7 @@ function exportHistoryCSV() {
 function exportJSON() {
   const { undo: _u, ...data } = S;
   data.exported = new Date().toISOString();
+  data.appVersion = APP_VERSION;
   shareOrDownload(`putter-test-backup-${today()}.json`, JSON.stringify(data, null, 2), 'application/json');
 }
 
@@ -1279,7 +1591,7 @@ function importJSON(file) {
       const next = normalize(JSON.parse(reader.result), false);
       const n = Object.keys(next.entries).length;
       if (!confirm(`Replace ALL current data (${Object.keys(S.entries).length} entries, ${S.history.length} saved tests) with this backup (${n} entries, ${next.history.length} saved tests)?`)) return;
-      next.settings = { ...next.settings, wake: S.settings.wake };
+      next.settings = { ...next.settings, keepAwake: S.settings.keepAwake, seenVersion: S.settings.seenVersion };
       S = next;
       save();
       renderAll();
@@ -1380,7 +1692,7 @@ function startVideo() {
 }
 
 async function applyWakeLock() {
-  if (!S.settings.wake) {
+  if (!S.settings.keepAwake) {
     if (awake.sentinel) { try { await awake.sentinel.release(); } catch (_) { /* already released */ } }
     awake.sentinel = null;
     stopVideo();
@@ -1408,7 +1720,7 @@ async function applyWakeLock() {
 }
 
 function wakeNeedsRefresh() {
-  if (!S.settings.wake) return false;
+  if (!S.settings.keepAwake) return false;
   if (awake.method === 'api') return !awake.sentinel;
   if (awake.method === 'video') return $('awakeVideo').paused;
   return awake.method !== 'failed';
@@ -1479,6 +1791,32 @@ function setupMaximize() {
   applyHand();
   $('handSel').addEventListener('change', (ev) => { S.settings.hand = ev.target.value; save(); applyHand(); });
   if (S.settings.autoMax) setMaximized(true);
+}
+
+/* ---------------- about / version ---------------- */
+
+function openAbout() {
+  $('chartTip').hidden = true;
+  const d = $('aboutDlg');
+  if (!d.open) d.showModal();
+  d.querySelector('.about-body').scrollTop = 0;
+}
+
+function setupAbout() {
+  $('aboutVer').textContent = 'v' + APP_VERSION;
+  $('aboutVer2').textContent = 'v' + APP_VERSION;
+  $('appVersion').textContent = 'v' + APP_VERSION;
+  $('aboutBtn').addEventListener('click', openAbout);
+  $('aboutBtn2').addEventListener('click', openAbout);
+  $('aboutClose').addEventListener('click', () => $('aboutDlg').close());
+  const seen = S.settings.seenVersion;
+  if (seen !== APP_VERSION) {
+    const fresh = !Object.keys(S.entries).length && !S.history.length;
+    S.settings.seenVersion = APP_VERSION;
+    save();
+    if (fresh && !seen) openAbout(); // first time ever: show how it works
+    else setTimeout(() => toast(`Updated to v${APP_VERSION} · see ⓘ About for what's new`), 600);
+  }
 }
 
 function applyHand() {
@@ -1590,7 +1928,7 @@ function init() {
   $('undoBtn').addEventListener('click', undo);
   $('autoAdv').addEventListener('change', (ev) => { S.settings.autoAdvance = ev.target.checked; save(); });
 
-  $('wakeLock').addEventListener('change', (ev) => { S.settings.wake = ev.target.checked; save(); applyWakeLock(); });
+  $('wakeLock').addEventListener('change', (ev) => { S.settings.keepAwake = ev.target.checked; save(); applyWakeLock(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') applyWakeLock(); });
   // any tap re-arms the keep-awake if the phone dropped it (e.g. after switching apps)
   document.addEventListener('pointerdown', () => { if (wakeNeedsRefresh()) applyWakeLock(); }, { passive: true });
@@ -1626,6 +1964,7 @@ function init() {
   setupChartTips();
   setupMaximize();
   setupRounds();
+  setupAbout();
   setInterval(tickTimer, 250);
   renderAll();
   applyWakeLock();

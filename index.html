@@ -17,6 +17,7 @@
     <div class="title">Putter Test</div>
     <div class="topbar-right">
       <div class="progress-pill" id="progressPill">0 / 100</div>
+      <button class="icon-top" id="aboutBtn" aria-label="About and getting started" title="About">ⓘ</button>
       <button class="icon-top" id="maxBtn" aria-label="Maximize (hide header and tabs)" title="Maximize">⤢</button>
     </div>
   </header>
@@ -103,15 +104,24 @@
     <!-- ============ TRENDS ============ -->
     <section class="view" id="view-trends" aria-label="All-time trends">
       <p class="fine" id="trendSummary"></p>
-      <h2>Your all-time totals (all discs)</h2>
+      <label class="switch"><input type="checkbox" id="incCurrent"><span>Include current test (not saved yet)</span></label>
+
+      <h2>You: all-time totals &amp; consistency</h2>
       <div id="myAllTime"></div>
+      <p class="fine">Swing = typical up-and-down (1 standard deviation); smaller means more consistent. Warm-up / fatigue compares your first round with your last. Pair stats (both made, comeback, streak) and round-by-round results are saved for tests from v1.7 on.</p>
+
+      <h3 class="chart-title">Your make % per test</h3>
+      <div class="legend" id="distTrendLegend"></div>
+      <div id="chartDistTrend" class="chart" role="img" aria-label="Line chart of your make percentage per test, overall and at each distance"></div>
+
+      <h3 class="chart-title">Make % by round <small>do you warm up or tire?</small></h3>
+      <div id="chartRounds" class="chart" role="img" aria-label="Bar chart of your make percentage in each round number"></div>
 
       <h2>All-time standings by disc</h2>
-      <label class="switch"><input type="checkbox" id="incCurrent"><span>Include current test (not saved yet)</span></label>
       <div id="allTimeCards" class="cards"></div>
-      <p class="fine">Avg = average score per test, out of 60 (partial tests are scaled to 60). ± = how much the score varies from test to test (lower = more consistent). Trend = points gained or lost per test. Distance boxes show points % and 1st-putt %.</p>
+      <p class="fine">Avg = average score per test, out of 60 (partial and Quick tests are scaled to 60). Consistency: ± pts = how much the score varies from test to test; ± % = how much it varies round to round within a test. Lower = steadier. Trend = points gained or lost per test.</p>
 
-      <h2>Over time</h2>
+      <h3 class="chart-title">Score over time</h3>
       <select id="trendMetric" aria-label="Trend metric">
         <option value="total">Score (out of 60)</option>
         <option value="me">My overall make % (all discs)</option>
@@ -124,6 +134,18 @@
       <div class="legend" id="trendLegend" style="margin-top:8px"></div>
       <div id="chartTrend" class="chart" role="img" aria-label="Line chart of each disc's results across saved tests"></div>
 
+      <h3 class="chart-title">How steady is each disc? <small>score per test, out of 60</small></h3>
+      <div id="chartConsistency" class="chart" role="img" aria-label="Range chart of each disc's worst, typical and best test scores"></div>
+      <p class="fine">Dot = average · shaded band = typical range (±1 SD) · thin line = worst to best test. A short band near the right is what you want.</p>
+
+      <h3 class="chart-title">Disc × distance <small>all-time points %</small></h3>
+      <div id="chartHeat" class="chart" role="img" aria-label="Heat map of each disc's points percentage at each distance"></div>
+      <p class="fine">Brighter = better, relative to your other cells. Tap a cell for the 1st-putt %.</p>
+
+      <h3 class="chart-title">Finishing places</h3>
+      <div class="legend" id="placesLegend"></div>
+      <div id="chartPlaces" class="chart" role="img" aria-label="Stacked bars of how often each disc finished first, second, third or lower"></div>
+
       <h2>Best at each distance (all-time)</h2>
       <div id="bestByDist" class="best-grid"></div>
 
@@ -133,12 +155,16 @@
 
     <!-- ============ FEEL ============ -->
     <section class="view" id="view-feel" aria-label="Tie-breaker and feel notes">
-      <h2>Tie-breaker &amp; feel</h2>
+      <h2>How each disc feels</h2>
+      <p class="fine">Scores tell you which disc goes in most. Feel tells you which one you'll trust in a league round. Rate each disc 1–5 on four things after you've thrown it (any time during or after the test). When two discs score about the same, pick the one that feels better. Feel is also the tie-breaker in Standings and is saved with each test.</p>
+      <div class="feel-verdict" id="feelVerdict"></div>
+      <div class="table-wrap"><table class="stand-table feel-compare" id="feelCompare"></table></div>
       <div id="feelList"></div>
     </section>
 
     <!-- ============ SETTINGS ============ -->
     <section class="view" id="view-settings" aria-label="Settings">
+      <button class="btn wide about-open" id="aboutBtn2" type="button">ⓘ About &amp; getting started</button>
       <h2>Discs in this test</h2>
       <ul class="lineup" id="lineup"></ul>
       <form class="add-disc" id="addDiscForm" autocomplete="off">
@@ -206,6 +232,7 @@
         <p class="fine">Deletes the current test <b>and</b> all saved history. Export a JSON backup first.</p>
       </div>
       <p class="fine" id="storageNote"></p>
+      <p class="fine version-line">Putter Test <span id="appVersion"></span></p>
     </section>
 
     <!-- ============ LOG (opened from Settings) ============ -->
@@ -255,6 +282,58 @@
         <button type="button" class="btn primary" id="eSave">Save</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="aboutDlg" class="about-dlg" aria-labelledby="aboutTitle">
+    <div class="about-body">
+      <h3 id="aboutTitle">Putter Test <small class="ver" id="aboutVer"></small></h3>
+      <p>Find out which putter actually goes in most for <b>you</b>, using numbers instead of guesses. You throw every disc the same number of times from the same spots, and the app keeps score, rotates the order fairly and tracks results over months.</p>
+
+      <h4>How a test works</h4>
+      <ul>
+        <li>Each disc is thrown from <b>20, 25, 30 and 35 ft</b>, for <b>5 rounds</b> (Full) or <b>3 rounds</b> (Quick).</li>
+        <li>Every throw is a <b>pair</b>: two putts with two copies of the same disc. <b>1st putt made = 2 pts</b>, <b>2nd putt made = 1 pt</b>, so a pair is worth up to 3.</li>
+        <li>A random disc goes first in each round, so no disc always gets the "fresh arm" spot.</li>
+      </ul>
+
+      <h4>Get started in 1 minute</h4>
+      <ol>
+        <li><b>Settings → Discs:</b> enter the putters you're comparing (2–8). You need two copies of each.</li>
+        <li><b>Entry:</b> pick <b>Quick</b> or <b>Full</b>, then stand at the distance shown and throw the disc it highlights.</li>
+        <li>Tap <b>Both</b>, <b>1st Only</b>, <b>2nd Only</b> or <b>Miss Both</b>. It moves to the next disc by itself. Mis-tapped? <b>Undo</b>.</li>
+        <li>Turn the phone sideways for big buttons. The timer stops on your last putt.</li>
+        <li>Afterwards, rate how each disc felt on the <b>Feel</b> tab.</li>
+        <li>When you're done: <b>Settings → New test</b> saves it to <b>Trends</b> and starts a fresh one.</li>
+      </ol>
+
+      <h4>The tabs</h4>
+      <ul>
+        <li><b>Entry</b>: log putts. The grid shows every slot; tap one to jump to it or fix it.</li>
+        <li><b>Standings</b>: this test's leaderboard and your overall make %.</li>
+        <li><b>Trends</b>: every saved test over time, consistency, best disc at each distance.</li>
+        <li><b>Feel</b>: rate release, grip, flight and confidence. Feel breaks ties and helps on close calls.</li>
+        <li><b>Settings</b>: discs, Quick/Full, display, full log, backups, resets.</li>
+      </ul>
+
+      <h4>Tips</h4>
+      <ul>
+        <li><b>Install it</b> (Chrome ⋮ → Add to Home screen) so it opens full screen, works with no signal and keeps the screen awake.</li>
+        <li>Your data lives only on this phone. <b>Settings → Export JSON</b> now and then as a backup.</li>
+        <li>One test is a snapshot; 3–4 tests over a few weeks tell you much more. Trends shows how steady each disc is.</li>
+      </ul>
+
+      <h4>What's new in <span id="aboutVer2"></span></h4>
+      <ul>
+        <li>"Keep screen from timing out" is on by default.</li>
+        <li>Trends: make % per test by distance, make % by round, consistency ranges, disc × distance heat map, finishing places, and new consistency stats.</li>
+        <li>Feel tab: four simple 1–5 ratings, quick tags, a score-vs-feel verdict and notes from earlier tests.</li>
+        <li>This About screen and a version number.</li>
+      </ul>
+    </div>
+    <div class="dlg-actions">
+      <span class="spacer"></span>
+      <button type="button" class="btn primary" id="aboutClose">Got it</button>
+    </div>
   </dialog>
 
   <div class="tip" id="chartTip" hidden></div>

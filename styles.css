@@ -465,3 +465,62 @@ body.maximized .entry-stats { padding-left: 64px; }
   body:not(.maximized) #view-entry.active { height: auto; }
   body:not(.maximized) .out { min-height: 96px; }
 }
+
+/* ---------- v1.7: about, version, feel, more trends ---------- */
+.btn.wide { width: 100%; }
+.about-open { margin-top: 4px; }
+.version-line { text-align: center; margin-top: 18px; opacity: .8; }
+.about-dlg { padding: 0; width: min(94vw, 560px); max-height: 88dvh; }
+.about-dlg[open] { display: flex; flex-direction: column; }
+.about-body { overflow-y: auto; padding: 16px 16px 4px; font-size: 14px; line-height: 1.45; }
+.about-body h3 { font-size: 20px; }
+.about-body h3 .ver { font-size: 13px; color: var(--text-2); font-weight: 500; margin-left: 4px; }
+.about-body h4 { margin: 14px 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-2); }
+.about-body ul, .about-body ol { margin: 0; padding-left: 20px; }
+.about-body li { margin: 3px 0; }
+.about-body p { margin: 6px 0; }
+.about-dlg .dlg-actions { padding: 8px 14px 12px; margin: 0; border-top: 1px solid var(--line); }
+.about-dlg .dlg-actions .btn { min-width: 120px; }
+
+.chart-title { font-size: 14px; margin: 16px 2px 6px; color: var(--text); }
+.chart-title small { color: var(--text-2); font-weight: 500; margin-left: 4px; }
+.chart .small { font-size: 10px; }
+
+.feel-verdict { background: var(--surface); border-left: 4px solid var(--accent); border-radius: 10px; padding: 10px 12px; margin: 10px 0; font-size: 14px; line-height: 1.4; }
+.feel-compare td small { font-size: 11px; }
+.feel-compare .muted { color: var(--text-2); }
+.feel-bar { display: inline-block; width: 36px; height: 6px; border-radius: 3px; background: var(--surface-2); margin-right: 6px; vertical-align: middle; overflow: hidden; }
+.feel-bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+#feelList { margin-top: 10px; }
+.feel-card summary { list-style: none; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.feel-card summary::-webkit-details-marker { display: none; }
+.feel-card summary::after { content: '▾'; position: absolute; right: 14px; top: 12px; color: var(--text-2); }
+.feel-card { position: relative; }
+.feel-card[open] summary::after { content: '▴'; }
+.feel-card[open] summary { margin-bottom: 4px; }
+.feel-title { font-weight: 700; font-size: 16px; padding-right: 24px; }
+.feel-sum { font-size: 13px; color: var(--text-2); }
+.feel-sum b { color: var(--text); }
+.feel-q { border-top: 1px solid var(--line); padding: 10px 0; }
+.feel-q-head b { display: block; font-size: 14px; }
+.feel-q-head small { display: block; font-size: 12px; color: var(--text-2); margin-top: 1px; }
+.feel-inline { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rate { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 8px; }
+.rate button {
+  min-height: 48px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1;
+}
+.rate button b { font-size: 17px; }
+.rate button small { font-size: 10px; color: var(--text-2); margin-top: 2px; }
+.rate button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.rate button[aria-pressed="true"] small { color: #e6f0fd; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tags button { min-height: 36px; padding: 0 11px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface-2); font-size: 13px; }
+.tags button.good[aria-pressed="true"] { background: #0a6b1c; border-color: #0aac23; color: #fff; }
+.tags button.bad[aria-pressed="true"] { background: #6b2526; border-color: var(--bad); color: #fff; }
+.feel-card textarea { margin-top: 10px; }
+.feel-past { margin-top: 10px; font-size: 13px; }
+.feel-past > b { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-2); margin-bottom: 4px; }
+.feel-past-row { background: var(--surface-2); border-radius: 8px; padding: 6px 8px; margin-bottom: 4px; }
+.feel-past-row small { display: block; color: var(--text-2); margin-top: 2px; }
+.about-body:focus, .about-body:focus-visible { outline: none; }

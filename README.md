@@ -7,6 +7,8 @@ An offline tracker for an indoor putting test (two-disc pairs per station). Plai
 **Test grid:** your discs (2–8, default 5) × 4 distances (20/25/30/35 ft) × 5 rounds (**Full**) or 3 rounds (**Quick**). With 5 discs that's **100 pairs (200 putts)** in Full and **60 pairs (120 putts)** in Quick.
 **Scoring:** 1st-putt make = 2, 2nd-putt make = 1, both = 3. Max per disc: 15 per distance and 60 total in Full; 9 per distance and 36 total in Quick.
 
+**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.7.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
+
 Default discs: JK Pro Aviar · KC Pro Aviar · Gateway Wizard · Dynamic Discs Judge · Discraft Focus. Change them in **Settings**.
 
 ## Files
@@ -52,7 +54,7 @@ build-single.py        bundles everything into dist/putter-test.html
   - Tapping a distance jumps to that station's next disc.
   - **Settings → Reshuffle starting discs** draws a new random set.
 - **Undo** reverses the last change (including edits and deletes from the log) and puts you back on that slot. Tapping an outcome on a slot that's already filled replaces it, and Undo restores the old entry.
-- **Keep screen from timing out** keeps the phone awake while the app is open.
+- **Keep screen from timing out** (on by default) keeps the phone awake while the app is open.
   - It uses Chrome's Wake Lock, which **only works when the app is opened from a secure web address**, e.g. the GitHub Pages install below. It does not work for a file opened from Downloads.
   - Otherwise, for example in a file opened from Downloads, it plays a tiny silent looping video behind the timer as a fallback. Many current phones ignore this, so the screen may still sleep.
   - A status line under the checkbox says which method is running. Any tap turns it back on if the phone dropped it.
@@ -69,18 +71,24 @@ build-single.py        bundles everything into dist/putter-test.html
 - 1st-putt makes (out of 20), 1st-putt %, 2nd-putt makes, total %
 - a stacked bar chart of points by distance, a 1st-putt % chart (tap a bar for details), and a full table
 
-Ties are broken by 1st-putt makes, then the Clean Release rating (Feel tab), then fewer spit-outs. While a disc is only partly logged, its percentages are based on the entries logged so far.
+Ties are broken by 1st-putt makes, then the feel score (Feel tab), then fewer spit-outs. While a disc is only partly logged, its percentages are based on the entries logged so far.
 
 **Trends tab (all-time, across tests):** every test you save with **New test** adds to this:
 - **Your all-time totals (all discs):** % of every putt you've logged that went in, 1st/2nd-putt %, points %, by distance, number of tests, best test, latest test, and latest vs your average. The chart's **"My overall make %"** option plots your overall % test by test, and each saved test lists "You 68% made".
-- **All-time standings:** for each disc, average score (out of 60), wins, average rank, best/worst, last-3 average, consistency (±, lower = steadier), trend (points gained or lost per test), all-time 1st-putt %, and points % and 1st-putt % at each distance.
+- **Your consistency:** test-to-test swing (how much your make % changes between tests), round-to-round swing (within a test), warm-up / fatigue (round 1 vs your last round), distance drop-off (make % lost per 5 ft), plus both-made %, missed-both %, comeback % and your longest streak. Round-by-round and pair stats are saved for tests from v1.7 on.
+- **Charts:** your make % per test (overall and per distance), make % by round number, score over time per disc, how steady each disc is (average, typical range and best-to-worst), a disc × distance heat map, and finishing places (how often each disc came 1st, 2nd, 3rd, lower). Tap any chart for details.
+- **All-time standings:** for each disc, average score (out of 60), wins, average rank, best/worst, last-3 average, consistency (± pts between tests and ± % between rounds, lower = steadier), average feel, trend (points gained or lost per test), all-time 1st-putt %, and points % and 1st-putt % at each distance.
 - **Over-time chart:** one line per disc. Switch the metric between score, 1st-putt % or any single distance, and tap a test to see every disc's value.
 - **Best at each distance:** the all-time leader at 20/25/30/35 ft, for points and for 1st putts.
 - **Saved tests:** tap one to see its results, rename it or delete it.
 - "Include current test" adds the unsaved test in progress. It's off by default because a half-finished test gets scaled up to 60 and can skew the numbers.
 - Discs you've removed still show in Trends from the tests they were in.
 
-**Feel tab:** for each disc, a **Clean Release (1–5)** rating, **Matched Pair (Y/N)**, **Spit-Outs** and free-text notes. The spit-out total counts the entries you flagged plus a manual "extra" counter.
+**Feel tab:** scores tell you which disc goes in most; feel tells you which one you'll trust in a league round.
+- Rate each disc 1–5 (Poor → Great) on **Release**, **Grip & comfort**, **Flight** and **Confidence**. The average is the disc's **feel score**.
+- **Quick tags** (Comfortable, Slick, Fades early, Rim too deep…), **Your 2 copies match?**, extra **spit-outs** you forgot to tag, and notes.
+- At the top, a **verdict** compares score and feel (e.g. "Close call: A leads by only 2 of 60 pts… B feels better, so it's a fair pick too") and a table of score, 1st %, feel and spit-outs.
+- Each disc card shows your ratings, tags and notes from earlier tests. Feel is saved with each test and shown in Trends.
 
 **Settings tab**
 - **Discs in this test:** add a disc (name plus an optional short button label), remove one (✕), rename one (✎) or move one up or down (▲▼).
@@ -171,8 +179,8 @@ If you ever want a Play-style APK, the same folder can be wrapped with [Bubblewr
     "0-20-1": { "m": 0, "d": 20, "c": 1, "p1": true, "p2": false,
                 "spit": false, "note": "", "ts": 1766200000000 }
   },
-  "feel": [ { "clean": 4, "matched": "Y", "extraSpits": 0, "notes": "" } ],
-  "settings": { "autoAdvance": true, "order": "station", "wake": false, "includeCurrent": false, "autoMax": true, "rounds": 5 },
+  "feel": [ { "clean": 4, "grip": 5, "flight": 3, "conf": 4, "tags": ["Grippy"], "matched": "Y", "extraSpits": 0, "notes": "" } ],
+  "settings": { "autoAdvance": true, "order": "station", "keepAwake": true, "includeCurrent": false, "autoMax": true, "rounds": 5 },
   "history": [
     { "id": "…", "label": "Jan league night", "start": 1766200000000, "end": 1766203600000, "n": 100, "rounds": 5, "slots": 100,
       "molds": [ { "name": "JK Pro Aviar", "short": "JK Aviar", "rank": 1, "total": 48, "n": 20,
