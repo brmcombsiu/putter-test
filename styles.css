@@ -381,7 +381,7 @@ body.maximized .entry-stats { padding-left: 64px; }
 
 /* ---------- v5: quick / full switch ---------- */
 .entry-foot { justify-content: space-between; }
-.rounds-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; min-width: 190px; }
+.rounds-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; min-width: 230px; }
 .rounds-seg button {
   min-height: 46px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface);
   font-weight: 700; font-size: 14px; line-height: 1.1; padding: 2px 8px;
@@ -445,7 +445,7 @@ body.maximized .entry-stats { padding-left: 64px; }
 
   .entry-foot { margin-top: 0; gap: 8px; flex-wrap: nowrap; }
   .entry-foot .btn { min-height: 40px; }
-  .rounds-seg { min-width: 0; flex: 1; max-width: 230px; }
+  .rounds-seg { min-width: 0; flex: 1; max-width: 300px; }
   .rounds-seg button { min-height: 40px; }
   .toggle-row .switch { min-height: 34px; font-size: 13px; }
   .awake-status { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: -2px 0 0; font-size: 11px; }
@@ -558,3 +558,11 @@ body.maximized .entry-stats { padding-left: 64px; }
 .bk-setup .btn.wide { margin-top: 8px; }
 input[type="password"] { min-height: 44px; padding: 6px 8px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); width: 100%; color: var(--text); font: inherit; }
 .feel-card summary { position: relative; }
+
+/* ---------- v1.9: spit-out marker in the slot grid ---------- */
+.cell { position: relative; }
+.cell.spit::after {
+  content: ''; position: absolute; top: 1px; right: 1px; width: 5px; height: 5px; border-radius: 50%;
+  background: var(--warn); box-shadow: 0 0 0 1px var(--surface);
+}
+#flagSpit[aria-pressed="true"] { background: #5a4206; border-color: var(--warn); border-style: solid; color: #fff; font-weight: 700; }

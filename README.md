@@ -4,10 +4,10 @@
 
 An offline tracker for an indoor putting test (two-disc pairs per station). Plain HTML/CSS/JS, so there is no build step. Data is saved on the phone in `localStorage`.
 
-**Test grid:** your discs (2–8, default 5) × 4 distances (20/25/30/35 ft) × 5 rounds (**Full**) or 3 rounds (**Quick**). With 5 discs that's **100 pairs (200 putts)** in Full and **60 pairs (120 putts)** in Quick.
-**Scoring:** 1st-putt make = 2, 2nd-putt make = 1, both = 3. Max per disc: 15 per distance and 60 total in Full; 9 per distance and 36 total in Quick.
+**Test grid:** your discs (2–8, default 5) × 4 distances (20/25/30/35 ft) × **2, 3 or 5 rounds**. With 5 discs that's **40, 60 or 100 pairs** (80, 120 or 200 putts).
+**Scoring:** 1st-putt make = 2, 2nd-putt make = 1, both = 3. Max per disc: 3 × rounds per distance (6 / 9 / 15) and 12 × rounds in total (24 / 36 / 60).
 
-**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.8.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
+**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.9.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
 
 Default discs: JK Pro Aviar · KC Pro Aviar · Gateway Wizard · Dynamic Discs Judge · Discraft Focus. Change them in **Settings**.
 
@@ -30,17 +30,17 @@ build-single.py        bundles everything into dist/putter-test.html
 - Tap **⤡** to get the header and tabs back, or **⤢** in the header to maximize again.
 - **Settings → Display:** *Start maximized*, *Screen rotation in full screen* (lock sideways, lock upright or don't lock), and which side the outcome buttons go on when sideways.
 
-**Sideways (landscape) layout:** turn the phone sideways and the Entry screen splits in two. The four big outcome buttons and Spit-out/Note sit on one side (right by default, for your right thumb). On the other side are the slot map, disc/distance/round buttons, Undo, Quick/Full and the toggles.
+**Sideways (landscape) layout:** turn the phone sideways and the Entry screen splits in two. The four big outcome buttons and Spit-out/Note sit on one side (right by default, for your right thumb). On the other side are the slot map, disc/distance/round buttons, Undo, the 2 / 3 / 5 Rounds buttons and the toggles.
 - When maximized, everything fits on one screen with no scrolling.
 - The timer, ⤡ and pop-up messages stay on the selector side, so they never cover the outcome buttons.
 - With the header and tabs showing, the sideways screen is too short to fit everything, so it scrolls a little.
 
 **Session timer:** counts up the minutes and seconds since your first score in the current test. It **stops on the last putt** (shown as 🏁 with your finish time) and starts again if you undo or delete a pair. A new test starts again at 0:00. It turns green while **Keep screen from timing out** is running. Standings shows the time and your pace (seconds per pair), and each saved test lists how long it took.
 
-**Quick vs Full:** the **Quick (3 rounds) / Full (5 rounds)** switch is next to Undo on the Entry screen and also in **Settings → Test length**.
-- You can switch at any time, and the choice carries over to new tests.
-- Switching Full → Quick deletes anything already logged in rounds 4–5 (it asks first).
-- Trends scale every test to 60 points, so quick and full tests compare fairly; saved quick tests are tagged "Quick".
+**Test length (2 / 3 / 5 Rounds):** the buttons are next to Undo on the Entry screen and in **Settings → Test length**; each shows how many pairs that is.
+- Rounds = how many times each disc is thrown from each distance. More rounds = more reliable, fewer = faster.
+- Switching to fewer rounds deletes anything already logged in the dropped rounds (it asks first). The choice carries over to new tests.
+- Trends scale every test to 60 points, so tests of any length compare fairly; saved tests shorter than 5 rounds are tagged (e.g. "2 rounds").
 
 **Entry tab (the default screen)**
 - The line at the top shows your progress and running totals across all discs, e.g. "37/100 pairs · 68% made (50/74) · 1st 70%".
@@ -53,6 +53,7 @@ build-single.py        bundles everything into dist/putter-test.html
   - The line under the status shows the order (e.g. "25 ft, round 3 order: Focus → JK Aviar → …").
   - Tapping a distance jumps to that station's next disc.
   - **Settings → Reshuffle starting discs** draws a new random set.
+- **Spit-out** belongs to the selected slot. On an empty slot, tap it before the outcome: it stays lit until you log that pair. On a logged pair it shows **Spit-out ✓** if the pair has one; tap it to add or remove the spit-out straight away (stats update, and Undo works). Changing a pair's outcome keeps its spit-out. Pairs with a spit-out get a small yellow dot in the grid.
 - **Undo** reverses the last change (including edits and deletes from the log) and puts you back on that slot. Tapping an outcome on a slot that's already filled replaces it, and Undo restores the old entry.
 - **Keep screen from timing out** (on by default) keeps the phone awake while the app is open.
   - It uses Chrome's Wake Lock, which **only works when the app is opened from a secure web address**, e.g. the GitHub Pages install below. It does not work for a file opened from Downloads.

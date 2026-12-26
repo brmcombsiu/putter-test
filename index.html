@@ -69,8 +69,9 @@
         <div class="entry-foot">
           <button class="btn" id="undoBtn">↶ Undo</button>
           <div class="rounds-seg" role="radiogroup" aria-label="Test length">
-            <button role="radio" data-rounds="3" aria-checked="false">Quick<small>3 rounds</small></button>
-            <button role="radio" data-rounds="5" aria-checked="true">Full<small>5 rounds</small></button>
+            <button role="radio" data-rounds="2" aria-checked="false">2 Rounds<small class="rounds-count" data-for="2"></small></button>
+            <button role="radio" data-rounds="3" aria-checked="false">3 Rounds<small class="rounds-count" data-for="3"></small></button>
+            <button role="radio" data-rounds="5" aria-checked="true">5 Rounds<small class="rounds-count" data-for="5"></small></button>
           </div>
         </div>
         <div class="toggle-row">
@@ -119,7 +120,7 @@
 
       <h2>All-time standings by disc</h2>
       <div id="allTimeCards" class="cards"></div>
-      <p class="fine">Avg = average score per test, out of 60 (partial and Quick tests are scaled to 60). Consistency: ± pts = how much the score varies from test to test; ± % = how much it varies round to round within a test. Lower = steadier. Trend = points gained or lost per test.</p>
+      <p class="fine">Avg = average score per test, out of 60 (partial and shorter tests are scaled to 60). Consistency: ± pts = how much the score varies from test to test; ± % = how much it varies round to round within a test. Lower = steadier. Trend = points gained or lost per test.</p>
 
       <h3 class="chart-title">Score over time</h3>
       <select id="trendMetric" aria-label="Trend metric">
@@ -177,10 +178,11 @@
 
       <h2>Test length</h2>
       <div class="rounds-seg big" role="radiogroup" aria-label="Test length">
-        <button role="radio" data-rounds="3" aria-checked="false">Quick<small>3 rounds · <span class="rounds-count" data-for="3"></span></small></button>
-        <button role="radio" data-rounds="5" aria-checked="true">Full<small>5 rounds · <span class="rounds-count" data-for="5"></span></small></button>
+        <button role="radio" data-rounds="2" aria-checked="false">2 Rounds<small class="rounds-count" data-for="2"></small></button>
+        <button role="radio" data-rounds="3" aria-checked="false">3 Rounds<small class="rounds-count" data-for="3"></small></button>
+        <button role="radio" data-rounds="5" aria-checked="true">5 Rounds<small class="rounds-count" data-for="5"></small></button>
       </div>
-      <p class="fine">You can switch at any time; the choice carries over to new tests. Switching Full → Quick deletes anything already logged in rounds 4–5. Trends scale every test to 60 points, so quick and full tests compare fairly.</p>
+      <p class="fine">Rounds = how many times each disc is thrown from each distance. You can switch at any time; the choice carries over to new tests. Switching to fewer rounds deletes anything already logged in the rounds you drop (it asks first). Trends scale every test to 60 points, so tests of any length compare fairly; more rounds give more reliable results.</p>
 
       <h2>Display</h2>
       <label class="switch"><input type="checkbox" id="autoMax"><span>Start maximized (full screen, no header or tabs)</span></label>
@@ -330,7 +332,7 @@
 
       <h4>How a test works</h4>
       <ul>
-        <li>Each disc is thrown from <b>20, 25, 30 and 35 ft</b>, for <b>5 rounds</b> (Full) or <b>3 rounds</b> (Quick).</li>
+        <li>Each disc is thrown from <b>20, 25, 30 and 35 ft</b>, for <b>2, 3 or 5 rounds</b> (more rounds = more reliable, fewer = faster).</li>
         <li>Every throw is a <b>pair</b>: two putts with two copies of the same disc. <b>1st putt made = 2 pts</b>, <b>2nd putt made = 1 pt</b>, so a pair is worth up to 3.</li>
         <li>A random disc goes first in each round, so no disc always gets the "fresh arm" spot.</li>
       </ul>
@@ -338,7 +340,7 @@
       <h4>Get started in 1 minute</h4>
       <ol>
         <li><b>Settings → Discs:</b> enter the putters you're comparing (2–8). You need two copies of each.</li>
-        <li><b>Entry:</b> pick <b>Quick</b> or <b>Full</b>, then stand at the distance shown and throw the disc it highlights.</li>
+        <li><b>Entry:</b> pick <b>2, 3 or 5 Rounds</b>, then stand at the distance shown and throw the disc it highlights.</li>
         <li>Tap <b>Both</b>, <b>1st Only</b>, <b>2nd Only</b> or <b>Miss Both</b>. It moves to the next disc by itself. Mis-tapped? <b>Undo</b>.</li>
         <li>Turn the phone sideways for big buttons. The timer stops on your last putt.</li>
         <li>Afterwards, rate how each disc felt on the <b>Feel</b> tab.</li>
@@ -347,11 +349,11 @@
 
       <h4>The tabs</h4>
       <ul>
-        <li><b>Entry</b>: log putts. The grid shows every slot; tap one to jump to it or fix it.</li>
+        <li><b>Entry</b>: log putts. The grid shows every slot; tap one to jump to it or fix it. <b>Spit-out</b>: tap before the outcome, or go back to a logged pair and tap it to add or remove one.</li>
         <li><b>Standings</b>: this test's leaderboard and your overall make %.</li>
         <li><b>Trends</b>: every saved test over time, consistency, best disc at each distance.</li>
         <li><b>Feel</b>: rate release, grip, flight and confidence. Feel breaks ties and helps on close calls.</li>
-        <li><b>Settings</b>: discs, Quick/Full, display, full log, backups, resets.</li>
+        <li><b>Settings</b>: discs, test length, display, full log, backups, resets.</li>
       </ul>
 
       <h4>Tips</h4>
@@ -363,6 +365,8 @@
 
       <h4>What's new in <span id="aboutVer2"></span></h4>
       <ul>
+        <li><b>2-round tests</b>, next to 3 and 5 rounds (buttons now say 2 / 3 / 5 Rounds).</li>
+        <li><b>Spit-out</b> stays lit once tapped, shows ✓ when you go back to a pair that has one, and tapping it again removes the spit-out from the stats. Spit-outs get a small marker in the grid.</li>
         <li><b>Automatic backup off the phone</b> to your own private GitHub repository: set it up once in <b>Settings → Automatic backup</b>, and you never have to export JSON by hand again. A new phone can load it back.</li>
         <li>Feel tab: each disc is its own clearly separated, colour-coded card, with ratings and details in separate boxes.</li>
         <li>v1.7: screen stays awake by default, more Trends charts and consistency stats, the new Feel ratings, this About screen.</li>

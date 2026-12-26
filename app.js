@@ -5,7 +5,7 @@
    (default: 5 discs = 100 pairs). Data lives in localStorage.
    ========================================================= */
 
-const APP_VERSION = '1.8.0'; // keep in step with CACHE in sw.js
+const APP_VERSION = '1.9.0'; // keep in step with CACHE in sw.js
 const DEFAULT_MOLDS = [
   { name: 'JK Pro Aviar',        short: 'JK Aviar' },
   { name: 'KC Pro Aviar',        short: 'KC Aviar' },
@@ -17,6 +17,8 @@ const DISTS = [20, 25, 30, 35];
 const CYCLES = [1, 2, 3, 4, 5];   // every possible round ("Cycle" in the CSV)
 const FULL_ROUNDS = 5;             // full test: 5 rounds
 const QUICK_ROUNDS = 3;            // quick test: 3 rounds
+const ROUND_OPTIONS = [2, 3, 5];   // test lengths offered (rounds per distance)
+const validRounds = (v) => (ROUND_OPTIONS.includes(Number(v)) ? Number(v) : FULL_ROUNDS);
 const NORM_TOTAL = 60;             // trend scores are scaled to a full test's 60
 const MIN_MOLDS = 2;
 const MAX_MOLDS = 8;
@@ -239,7 +241,7 @@ function normalize(raw, keepUndo) {
   if (raw.created) out.created = String(raw.created);
   if (raw.testId) out.testId = String(raw.testId);
   out.starts = cleanStarts(raw.starts, n) || out.starts;
-  const maxRound = raw.settings && raw.settings.rounds === QUICK_ROUNDS ? QUICK_ROUNDS : FULL_ROUNDS;
+  const maxRound = validRounds(raw.settings && raw.settings.rounds);
   for (const e of Object.values(raw.entries || {})) {
     const ce = e && cleanEntry(e, n);
     if (ce && ce.c <= maxRound) out.entries[slotKey(ce.m, ce.d, ce.c)] = ce;
@@ -263,7 +265,7 @@ function normalize(raw, keepUndo) {
     out.settings.seenVersion = String(raw.settings.seenVersion || '');
     out.settings.includeCurrent = raw.settings.includeCurrent === true;
     out.settings.autoMax = raw.settings.autoMax !== false;
-    out.settings.rounds = raw.settings.rounds === QUICK_ROUNDS ? QUICK_ROUNDS : FULL_ROUNDS;
+    out.settings.rounds = validRounds(raw.settings.rounds);
     out.settings.orient = ['landscape', 'portrait', 'any'].includes(raw.settings.orient) ? raw.settings.orient : 'landscape';
     out.settings.hand = raw.settings.hand === 'left' ? 'left' : 'right';
   }
@@ -458,7 +460,7 @@ function totalsCard(t, x, extraStats = '') {
 
 /* ---------------- entry view ---------------- */
 
-const draft = { spit: false, note: '', noteOpen: false };
+const draft = { spitKey: null, note: '', noteOpen: false }; // spitKey: empty slot armed with a spit-out
 
 function selectedEntry() {
   return S.entries[slotKey(S.sel.m, S.sel.d, S.sel.c)] || null;
@@ -467,13 +469,17 @@ function selectedEntry() {
 function logOutcome(p1, p2) {
   const { m, d, c } = S.sel;
   const key = slotKey(m, d, c);
-  const replaced = !!S.entries[key];
-  const entry = { m, d, c, p1, p2, spit: draft.spit, clean: false, note: draft.note.trim(), ts: Date.now() };
+  const prev = S.entries[key];
+  const replaced = !!prev;
+  // a logged pair keeps its own spit-out flag and note when its outcome is replaced
+  const spit = prev ? prev.spit : draft.spitKey === key;
+  const note = draft.note.trim() || (prev ? prev.note : '');
+  const entry = { m, d, c, p1, p2, spit, clean: false, note, ts: Date.now() };
   const p = pairPts(entry);
   const label = `${S.molds[m].short} ${d}ft R${c} ${OUTCOME_LABEL[p]}`;
   commit([{ key, next: entry }], label);
 
-  draft.spit = false; draft.note = ''; draft.noteOpen = false;
+  draft.spitKey = null; draft.note = ''; draft.noteOpen = false;
   $('noteInput').value = '';
   buzz(p ? 30 : [20, 40, 20]);
 
@@ -483,6 +489,24 @@ function logOutcome(p1, p2) {
   if (S.settings.autoAdvance) advance();
   toast(msg);
   renderAll();
+}
+
+// Spit-out button: on a logged pair it adds/removes the spit-out right away (undoable);
+// on an empty slot it stays lit and is saved with the outcome you tap next.
+function toggleSpit() {
+  const { m, d, c } = S.sel;
+  const key = slotKey(m, d, c);
+  const cur = S.entries[key];
+  if (cur) {
+    const on = !cur.spit;
+    commit([{ key, next: { ...cur, spit: on } }], `${S.molds[m].short} ${d}ft R${c} spit-out ${on ? 'added' : 'removed'}`);
+    toast(`Spit-out ${on ? 'added to' : 'removed from'} ${S.molds[m].short} ${d} ft R${c}`);
+    renderAll();
+    if (currentView === 'feel') renderFeel();
+  } else {
+    draft.spitKey = draft.spitKey === key ? null : key;
+    renderEntry();
+  }
 }
 
 function renderEntry() {
@@ -526,14 +550,15 @@ function renderEntry() {
       for (const cc of cycles()) {
         const e = entries[slotKey(i, dd, cc)];
         const isCur = i === m && dd === d && cc === c;
-        html += `<button class="cell${isCur ? ' cur' : ''}" ${e ? `data-p="${pairPts(e)}"` : ''} data-m="${i}" data-d="${dd}" data-c="${cc}" aria-label="${esc(mo.short)} ${dd} ft round ${cc}${e ? ': ' + OUTCOME_LABEL[pairPts(e)] : ': empty'}"></button>`;
+        html += `<button class="cell${isCur ? ' cur' : ''}${e && e.spit ? ' spit' : ''}" ${e ? `data-p="${pairPts(e)}"` : ''} data-m="${i}" data-d="${dd}" data-c="${cc}" aria-label="${esc(mo.short)} ${dd} ft round ${cc}${e ? ': ' + OUTCOME_LABEL[pairPts(e)] : ': empty'}"></button>`;
       }
       html += '</div>';
     }
   });
   $('slotGrid').innerHTML = html;
 
-  $('flagSpit').setAttribute('aria-pressed', draft.spit);
+  $('flagSpit').setAttribute('aria-pressed', cur ? !!cur.spit : draft.spitKey === slotKey(m, d, c));
+  $('flagSpit').textContent = cur && cur.spit ? 'Spit-out ✓' : 'Spit-out';
   $('flagNote').setAttribute('aria-pressed', draft.noteOpen || !!draft.note);
   $('noteInput').classList.toggle('hidden', !draft.noteOpen);
 
@@ -914,7 +939,7 @@ function renderTrends() {
     return `<li><details class="session">
       <summary>
         <span class="log-main">${esc(h.label || fmtDate(h.start))}</span>
-        <span class="log-sub">${fmtDate(h.start)} · ${h.n}/${h.slots}${h.n < h.slots ? ' (partial)' : ''} · You ${(() => { const o = overallFrom(h.molds); return pct(o.made, o.putts); })()} made · Winner ${w ? sn(w) + ' ' + w.total + '/' + (DISTS.length * h.rounds * 3) : '–'}${h.rounds === QUICK_ROUNDS ? ' · Quick' : ''}${h.end > h.start ? ' · ' + fmtDuration(h.end - h.start) : ''}</span>
+        <span class="log-sub">${fmtDate(h.start)} · ${h.n}/${h.slots}${h.n < h.slots ? ' (partial)' : ''} · You ${(() => { const o = overallFrom(h.molds); return pct(o.made, o.putts); })()} made · Winner ${w ? sn(w) + ' ' + w.total + '/' + (DISTS.length * h.rounds * 3) : '–'}${h.rounds !== FULL_ROUNDS ? ` · ${h.rounds} rounds` : ''}${h.end > h.start ? ' · ' + fmtDuration(h.end - h.start) : ''}</span>
       </summary>
       <table class="stand-table">
         <thead><tr><th>Disc</th>${DISTS.map((d) => `<th>${d}</th>`).join('')}<th>Total</th><th>1st</th><th>Feel</th></tr></thead>
@@ -1270,7 +1295,7 @@ function setRounds(r) {
   if (r === rounds()) return;
   if (r < rounds()) {
     const extra = Object.values(S.entries).filter((e) => e.c > r);
-    if (extra.length && !confirm(`Switch to Quick (${r} rounds)?\n\n${extra.length} pair${extra.length === 1 ? '' : 's'} already logged in rounds ${r + 1}–${rounds()} will be deleted.`)) {
+    if (extra.length && !confirm(`Switch to ${r} rounds?\n\n${extra.length} pair${extra.length === 1 ? '' : 's'} already logged in rounds ${r + 1}–${rounds()} will be deleted.`)) {
       renderRoundsSwitch();
       return;
     }
@@ -1281,7 +1306,7 @@ function setRounds(r) {
   if (S.sel.c > r) S.sel = firstEmptyAt(S.sel.d) || firstEmpty() || { ...S.sel, c: 1 };
   save();
   renderAll();
-  toast(r === QUICK_ROUNDS ? `Quick mode: ${r} rounds · ${totalSlots()} pairs` : `Full mode: ${r} rounds · ${totalSlots()} pairs`);
+  toast(`${r} rounds · ${totalSlots()} pairs`);
 }
 
 function renderRoundsSwitch() {
@@ -2196,7 +2221,7 @@ function init() {
     });
   });
 
-  $('flagSpit').addEventListener('click', () => { draft.spit = !draft.spit; renderEntry(); });
+  $('flagSpit').addEventListener('click', toggleSpit);
   $('flagNote').addEventListener('click', () => {
     draft.noteOpen = !draft.noteOpen;
     renderEntry();
