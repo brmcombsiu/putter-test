@@ -5,7 +5,7 @@
    (default: 5 discs = 100 pairs). Data lives in localStorage.
    ========================================================= */
 
-const APP_VERSION = '1.12.0'; // keep in step with CACHE in sw.js
+const APP_VERSION = '1.13.0'; // keep in step with CACHE in sw.js
 const DEFAULT_MOLDS = [
   { name: 'JK Pro Aviar',        short: 'JK Aviar' },
   { name: 'KC Pro Aviar',        short: 'KC Aviar' },
@@ -151,7 +151,7 @@ function defaultState(history = [], settings = null, molds = DEFAULT_MOLDS) {
     starts,
     entries: {},
     feel: molds.map(blankFeel),
-    settings: settings || { autoAdvance: true, order: 'station', keepAwake: true, seenVersion: '', includeCurrent: false, autoMax: true, rounds: FULL_ROUNDS, orient: 'landscape', hand: 'right' },
+    settings: settings || { autoAdvance: true, order: 'walk', defaultsV: 2, keepAwake: true, seenVersion: '', includeCurrent: false, autoMax: true, rounds: FULL_ROUNDS, orient: 'landscape', hand: 'right' },
     sel: { m: starts[DISTS[0]][0], d: DISTS[0], c: 1 },
     finishedAt: null, // time of the last putt once every slot is filled (stops the timer)
     undo: [],
@@ -260,7 +260,11 @@ function normalize(raw, keepUndo) {
   }
   if (raw.settings) {
     out.settings.autoAdvance = raw.settings.autoAdvance !== false;
-    out.settings.order = raw.settings.order === 'walk' ? 'walk' : 'station';
+    out.settings.order = raw.settings.order === 'station' ? 'station' : 'walk';
+    // v1.13 new defaults (auto-advance on, walk distances): applied once to older data,
+    // after that the phone keeps whatever you choose
+    if (num(raw.settings.defaultsV) < 2) { out.settings.autoAdvance = true; out.settings.order = 'walk'; }
+    out.settings.defaultsV = 2;
     out.settings.keepAwake = raw.settings.keepAwake !== false; // on unless switched off (older 'wake' ignored)
     out.settings.seenVersion = String(raw.settings.seenVersion || '');
     out.settings.includeCurrent = raw.settings.includeCurrent === true;

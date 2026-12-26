@@ -7,7 +7,7 @@ An offline tracker for an indoor putting test (two-disc pairs per station). Plai
 **Test grid:** your discs (2–8, default 5) × 4 distances (20/25/30/35 ft) × **2, 3 or 5 rounds**. With 5 discs that's **40, 60 or 100 pairs** (80, 120 or 200 putts).
 **Scoring:** 1st-putt make = 2, 2nd-putt make = 1, both = 3. Max per disc: 3 × rounds per distance (6 / 9 / 15) and 12 × rounds in total (24 / 36 / 60).
 
-**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.12.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
+**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.13.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
 
 Default discs: JK Pro Aviar · KC Pro Aviar · Gateway Wizard · Dynamic Discs Judge · Discraft Focus. Change them in **Settings**.
 
@@ -48,7 +48,7 @@ build-single.py        bundles everything into dist/putter-test.html
   - Map colors: light blue = both made, blue = 1st only, dark blue = 2nd only, gray = missed both, dark = empty. The yellow outline is the slot you're on.
 - Tap an outcome: **Both**, **1st Only**, **2nd Only** or **Miss Both**. The buttons have no point numbers, so there's nothing extra to read mid-session.
 - Optional: before you tap the outcome, turn on **Spit-out** or add a **Note** (the buttons below the outcome buttons). They attach to that one entry and then clear.
-- **Auto-advance** jumps to the next *empty* slot. The default order stays at one distance: every disc for round 1, then round 2, … then on to the next distance. Settings has a second order that walks the distances instead.
+- **Auto-advance** (on by default) jumps to the next *empty* slot. The default order walks the distances: every disc at 20 ft, then 25, 30 and 35 ft, then round 2 starts back at 20 ft. **Settings → Entering putts** has a second order that stays at one distance for all its rounds before moving on.
 - **Random lead-off disc:** every round at every station starts with a randomly chosen disc. At each distance, each disc leads off once before any disc leads twice, and no disc leads two rounds in a row. After the lead-off disc, the order follows your disc list.
   - The line under the status shows the order (e.g. "25 ft, round 3 order: Focus → JK Aviar → …").
   - Tapping a distance jumps to that station's next disc.
