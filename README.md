@@ -7,7 +7,7 @@ An offline tracker for an indoor putting test (two-disc pairs per station). Plai
 **Test grid:** your discs (2–8, default 5) × 4 distances (20/25/30/35 ft) × **2, 3 or 5 rounds**. With 5 discs that's **40, 60 or 100 pairs** (80, 120 or 200 putts).
 **Scoring:** 1st-putt make = 2, 2nd-putt make = 1, both = 3. Max per disc: 3 × rounds per distance (6 / 9 / 15) and 12 × rounds in total (24 / 36 / 60).
 
-**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.10.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
+**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.10.1). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
 
 Default discs: JK Pro Aviar · KC Pro Aviar · Gateway Wizard · Dynamic Discs Judge · Discraft Focus. Change them in **Settings**.
 
@@ -54,7 +54,7 @@ build-single.py        bundles everything into dist/putter-test.html
   - Tapping a distance jumps to that station's next disc.
   - **Settings → Reshuffle starting discs** draws a new random set.
 - **Slot grid:** the current station (distance) is highlighted as a blue band down its whole column with a solid blue "ft" label, the current disc's name is marked ▸, and the exact slot has a yellow outline.
-- **Spit-out** belongs to the selected slot. On an empty slot, tap it before the outcome: it stays lit until you log that pair. On a logged pair it shows **Spit-out ✓** if the pair has one; tap it to add or remove the spit-out straight away (stats update, and Undo works). Changing a pair's outcome keeps its spit-out. Pairs with a spit-out get a small yellow dot in the grid.
+- **Spit-out** belongs to the selected slot. On an empty slot, tap it before the outcome: it stays lit until you log that pair. On a logged pair it shows **Spit-out ✓** if the pair has one; tap it to add or remove the spit-out straight away (stats update, and Undo works). Changing a pair's outcome keeps its spit-out. A lit Spit-out is purple (so it never looks like an outcome button), and pairs with a spit-out get a small purple dot in the grid.
 - **Undo** reverses the last change (including edits and deletes from the log) and puts you back on that slot. Tapping an outcome on a slot that's already filled replaces it, and Undo restores the old entry.
 - **Keep screen from timing out** (on by default) keeps the phone awake while the app is open.
   - It uses Chrome's Wake Lock, which **only works when the app is opened from a secure web address**, e.g. the GitHub Pages install below. It does not work for a file opened from Downloads.
