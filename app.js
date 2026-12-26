@@ -5,7 +5,7 @@
    (default: 5 discs = 100 pairs). Data lives in localStorage.
    ========================================================= */
 
-const APP_VERSION = '1.10.1'; // keep in step with CACHE in sw.js
+const APP_VERSION = '1.11.0'; // keep in step with CACHE in sw.js
 const DEFAULT_MOLDS = [
   { name: 'JK Pro Aviar',        short: 'JK Aviar' },
   { name: 'KC Pro Aviar',        short: 'KC Aviar' },
@@ -556,6 +556,9 @@ function renderEntry() {
       html += '</div>';
     }
   });
+  // legend: each colour is the outcome button it stands for
+  html += `<div class="sg-legend">${[3, 2, 1, 0].map((pp) => `<span><i style="background:var(--s${pp})"></i>${OUTCOME_LABEL[pp]}</span>`).join('')}` +
+    `${Object.values(entries).some((e) => e.spit) ? '<span><i class="sp"></i>Spit-out</span>' : ''}</div>`;
   $('slotGrid').innerHTML = html;
 
   $('flagSpit').setAttribute('aria-pressed', cur ? !!cur.spit : draft.spitKey === slotKey(m, d, c));

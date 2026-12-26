@@ -1,5 +1,5 @@
 /* Offline app shell. Bump CACHE when any file below changes. */
-const CACHE = 'putter-test-1.10.1';
+const CACHE = 'putter-test-1.11.0';
 const ASSETS = [
   './',
   './index.html',
