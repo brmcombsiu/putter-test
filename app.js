@@ -5,7 +5,7 @@
    (default: 5 discs = 100 pairs). Data lives in localStorage.
    ========================================================= */
 
-const APP_VERSION = '1.13.0'; // keep in step with CACHE in sw.js
+const APP_VERSION = '1.14.0'; // keep in step with CACHE in sw.js
 const DEFAULT_MOLDS = [
   { name: 'JK Pro Aviar',        short: 'JK Aviar' },
   { name: 'KC Pro Aviar',        short: 'KC Aviar' },
@@ -205,6 +205,11 @@ function cleanSession(h) {
     slots: num(h.slots, Math.max(molds.length * DISTS.length * num(h.rounds, FULL_ROUNDS), num(h.n))),
     molds,
     x,
+    pairs: Array.isArray(h.pairs)
+      ? h.pairs.filter((q) => Array.isArray(q) && q.length >= 5 && q.slice(0, 5).every((v) => Number.isFinite(Number(v)))
+        && DISTS[Number(q[2])] !== undefined && Number(q[1]) >= 0 && Number(q[1]) < molds.length)
+        .map((q) => q.slice(0, 5).map(Number))
+      : null,
   };
 }
 
@@ -610,6 +615,11 @@ function renderStandings() {
       <div class="card-splits">${DISTS.map((d) => `<div class="split"><span>${d} ft</span>${s.byDist[d]}/${maxPerDist()}</div>`).join('')}</div>
     </div>`).join('');
 
+  const est = ranked.filter((st) => st.n).map((st) => ({ name: st.mold.short, color: '#338ced', pairs: st.n, ...discEstimate(st) }));
+  $('standSure').innerHTML = est.length >= 2
+    ? `<h3 class="chart-title">Is the leader really better? <small>this test only</small></h3>${rankSureHtml(est)}<p class="fine">Based only on the putts in this test. One test is rarely enough. Trends pools all your saved tests.</p>`
+    : '';
+
   $('distLegend').innerHTML = DISTS.map((d, i) => `<span><i style="background:${DIST_COLORS[i]}"></i>${d} ft</span>`).join('');
   $('chartTotal').innerHTML = stackedChart(ranked);
   $('chartFirst').innerHTML = firstPctChart(ranked);
@@ -735,7 +745,17 @@ function summarizeCurrent(label) {
       byRound: { ...st.byRound }, nByRound: { ...st.nByRound }, madeByRound: { ...st.madeByRound },
     })),
     x: entryExtras(),
+    pairs: packPairs(ts.length ? Math.min(...ts) : Date.now()),
   };
+}
+
+// Every pair in compact form, so later stats (time of day, momentum, …) can be worked out
+// from saved tests: [seconds after the first putt, disc index, distance index, round, bits]
+// bits: 1 = 1st putt made, 2 = 2nd putt made, 4 = spit-out.
+function packPairs(start) {
+  return Object.values(S.entries).sort((a, b) => a.ts - b.ts).map((e) => [
+    Math.max(0, Math.round((e.ts - start) / 1000)), e.m, DISTS.indexOf(e.d), e.c,
+    (e.p1 ? 1 : 0) | (e.p2 ? 2 : 0) | (e.spit ? 4 : 0)]);
 }
 
 function archiveCurrent(label) {
@@ -799,43 +819,103 @@ function discRoundSd(r) {
   return sdev(vals);
 }
 
+// A test only counts for per-test stats (best, worst, swing, wins, places, trend) when at
+// least half its slots were logged: a 4-pair partial test is too small to mean much.
+const solidTest = (h) => h.n >= h.slots * 0.5;
+
+// Standard normal CDF (for "how sure" figures).
+function normCdf(z) {
+  const t = 1 / (1 + 0.2316419 * Math.abs(z));
+  const d = 0.3989423 * Math.exp(-z * z / 2);
+  const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+  return z > 0 ? 1 - p : p;
+}
+
+// Score out of 60 from pooled per-distance totals, each distance weighted equally (so a
+// partial test that only reached 20 ft can't inflate it), plus its standard error.
+// Variance per pair (points 0–3) uses smoothed 1st/2nd make rates.
+function discEstimate(agg) {
+  const ds = DISTS.filter((d) => agg.nByDist[d] > 0);
+  if (!ds.length) return { score: null, se: null };
+  let sum = 0, v = 0;
+  for (const d of ds) {
+    const n = agg.nByDist[d], pts = agg.byDist[d], f = agg.firstByDist[d], sec = pts - 2 * f;
+    const pf = (f + 1) / (n + 2), ps = (sec + 1) / (n + 2);
+    sum += pts / n;
+    v += (4 * pf * (1 - pf) + ps * (1 - ps)) / n;
+  }
+  return { score: (sum / ds.length) * (NORM_TOTAL / 3), se: (Math.sqrt(v) / ds.length) * (NORM_TOTAL / 3), missing: DISTS.length - ds.length };
+}
+
+// How sure we are that disc a is better than disc b, and roughly how many more full
+// tests would make it 95% clear.
+function sureness(a, b, pairsSoFar) {
+  const diff = a.score - b.score;
+  const se = Math.sqrt(a.se ** 2 + b.se ** 2);
+  if (!se) return null;
+  const z = diff / se;
+  const p = normCdf(z);
+  let more = null;
+  if (z > 0 && z < 1.645) {
+    const perTest = DISTS.length * rounds();
+    more = Math.ceil((pairsSoFar * ((1.645 / z) ** 2 - 1)) / perTest);
+  }
+  return { diff, p, z, more };
+}
+
+function sureText(q) {
+  if (!q) return '';
+  const sure = Math.round(q.p * 100);
+  if (q.p >= 0.95) return `<b class="sure-yes">${sure}% sure</b> · a clear gap`;
+  if (q.more !== null && q.more > 25) return `<b class="sure-no">${sure}% sure</b> · practically tied`;
+  const moreTxt = q.more ? ` · about ${q.more} more full test${q.more === 1 ? '' : 's'} to be 95% sure` : '';
+  return `<b class="${q.p >= 0.8 ? 'sure-mid' : 'sure-no'}">${sure}% sure</b>${q.p >= 0.8 ? ' · likely' : ' · too close to call'}${moreTxt}`;
+}
+
 function allTimeStats(sessions, ents) {
+  const anySolid = sessions.some(solidTest);
+  const counts = (h) => (anySolid ? solidTest(h) : true);
   const rows = ents.map((ent) => {
     const recs = sessions.map((h) => h.molds.find((x) => x.name === ent.name)).map((r) => (r && r.n ? r : null));
     const played = recs.filter(Boolean);
-    const scores = played.map((r) => sessionMetric(r, 'total'));
+    const solidIdx = recs.map((r, i) => (r && counts(sessions[i]) ? i : -1)).filter((i) => i >= 0);
+    const solid = solidIdx.map((i) => recs[i]);
+    const scores = solid.map((r) => sessionMetric(r, 'total'));
     const sum = (k) => played.reduce((a, r) => a + r[k], 0);
     const n = sum('n');
-    const avg = scores.length ? scores.reduce((a, v) => a + v, 0) / scores.length : null;
-    const sd = scores.length > 1 ? Math.sqrt(scores.reduce((a, v) => a + (v - avg) ** 2, 0) / (scores.length - 1)) : null;
-    let slope = null; // least-squares slope of score over test number = points gained per test
-    const pts = recs.map((r, i) => (r ? [i, sessionMetric(r, 'total')] : null)).filter(Boolean);
-    if (pts.length > 1) {
-      const mx = pts.reduce((a, q) => a + q[0], 0) / pts.length;
-      const my = pts.reduce((a, q) => a + q[1], 0) / pts.length;
-      const den = pts.reduce((a, q) => a + (q[0] - mx) ** 2, 0);
-      slope = den ? pts.reduce((a, q) => a + (q[0] - mx) * (q[1] - my), 0) / den : 0;
+    const agg = { nByDist: {}, byDist: {}, firstByDist: {} };
+    for (const d of DISTS) for (const k of Object.keys(agg)) agg[k][d] = played.reduce((a, r) => a + r[k][d], 0);
+    const est = discEstimate(agg);
+    let slope = null; // weighted least-squares slope of score over test number = points gained per test
+    const pts = solidIdx.map((i) => [i, sessionMetric(recs[i], 'total'), recs[i].n]);
+    if (pts.length > 2) {
+      const W = pts.reduce((a, q) => a + q[2], 0);
+      const mx = pts.reduce((a, q) => a + q[0] * q[2], 0) / W;
+      const my = pts.reduce((a, q) => a + q[1] * q[2], 0) / W;
+      const den = pts.reduce((a, q) => a + q[2] * (q[0] - mx) ** 2, 0);
+      slope = den ? pts.reduce((a, q) => a + q[2] * (q[0] - mx) * (q[1] - my), 0) / den : 0;
     }
     const last3 = scores.slice(-3);
     const distPct = Object.fromEntries(DISTS.map((d) => {
-      const nd = played.reduce((a, r) => a + r.nByDist[d], 0);
-      const pd = played.reduce((a, r) => a + r.byDist[d], 0);
-      const fd = played.reduce((a, r) => a + r.firstByDist[d], 0);
-      return [d, { pts: nd ? pd / (nd * 3) : null, first: nd ? fd / nd : null }];
+      const nd = agg.nByDist[d];
+      return [d, { pts: nd ? agg.byDist[d] / (nd * 3) : null, first: nd ? agg.firstByDist[d] / nd : null, n: nd }];
     }));
     const feels = played.map((r) => r.feel).filter(Boolean);
     const roundSds = played.map(discRoundSd).filter((v) => v !== null);
     const places = [0, 0, 0, 0];
-    played.forEach((r) => { places[Math.min(Math.max(r.rank, 1), 4) - 1] += 1; });
+    solid.forEach((r) => { places[Math.min(Math.max(r.rank, 1), 4) - 1] += 1; });
     return {
       ent,
       tests: played.length,
-      wins: played.filter((r) => r.rank === 1).length,
-      avgRank: played.length ? played.reduce((a, r) => a + r.rank, 0) / played.length : null,
-      avg, sd, slope,
+      counted: solid.length,
+      pairs: n,
+      wins: solid.filter((r) => r.rank === 1).length,
+      avgRank: solid.length ? solid.reduce((a, r) => a + r.rank, 0) / solid.length : null,
+      avg: est.score, se: est.se, missing: est.missing,
+      testAvg: mean(scores), sd: sdev(scores), slope,
       best: scores.length ? Math.max(...scores) : null,
       worst: scores.length ? Math.min(...scores) : null,
-      last3: last3.length ? last3.reduce((a, v) => a + v, 0) / last3.length : null,
+      last3: last3.length ? mean(last3) : null,
       firstPct: n ? sum('first') / n : null,
       feel: mean(feels),
       roundSd: mean(roundSds),
@@ -850,8 +930,196 @@ function allTimeStats(sessions, ents) {
   return ranked;
 }
 
+/* ---------------- time of day & other "when" stats ---------------- */
+
+// Units of putting for "when" stats: one per pair for tests saved with v1.14+ (and the
+// current test), otherwise one per distance at the test's middle time.
+function puttUnits(sessions) {
+  const units = [];
+  for (const h of sessions) {
+    if (h.pairs && h.pairs.length) {
+      for (const q of h.pairs) {
+        units.push({ ts: h.start + q[0] * 1000, d: DISTS[q[2]], putts: 2, made: (q[4] & 1) + ((q[4] >> 1) & 1), exact: true });
+      }
+    } else {
+      const mid = (h.start + h.end) / 2;
+      for (const d of DISTS) {
+        const n = h.molds.reduce((a, r) => a + r.nByDist[d], 0);
+        const made = h.molds.reduce((a, r) => a + r.byDist[d] - r.firstByDist[d], 0);
+        if (n) units.push({ ts: mid, d, putts: n * 2, made, exact: false });
+      }
+    }
+  }
+  return units;
+}
+
+// Make % per group, adjusted for distance: if one group happened to putt more from 35 ft,
+// it isn't penalised for it. diff = group vs everything else; z = how clear that is.
+function adjCompare(units, keyOf, strataOf = (u) => u.d) {
+  const byD = {};
+  let P = 0, M = 0;
+  for (const u of units) {
+    const sk = strataOf(u);
+    const b = byD[sk] || (byD[sk] = { putts: 0, made: 0 });
+    b.putts += u.putts; b.made += u.made; P += u.putts; M += u.made;
+  }
+  if (!P) return { overall: null, groups: new Map() };
+  const overall = M / P, q = overall * (1 - overall) || 0.01;
+  const groups = new Map();
+  for (const u of units) {
+    const k = keyOf(u);
+    if (k === null || k === undefined) continue;
+    const g = groups.get(k) || { key: k, putts: 0, made: 0, exp: 0, days: new Set() };
+    g.putts += u.putts; g.made += u.made; const st = byD[strataOf(u)];
+    g.exp += u.putts * (st.made / st.putts);
+    g.days.add(new Date(u.ts).toDateString());
+    groups.set(k, g);
+  }
+  for (const g of groups.values()) {
+    const resid = (g.made - g.exp) / g.putts;
+    g.raw = g.made / g.putts;
+    g.adj = Math.min(1, Math.max(0, overall + resid));
+    g.ci = 1.96 * Math.sqrt(q / g.putts);
+    const R = P - g.putts;
+    if (R > 0) { g.diff = (resid * P) / R; g.z = g.diff / Math.sqrt(q * (1 / g.putts + 1 / R)); } else { g.diff = 0; g.z = 0; }
+  }
+  return { overall, groups };
+}
+
+const TOD_BLOCKS = [
+  { key: 'm', name: 'Morning', hours: '5am–noon', from: 5, to: 12 },
+  { key: 'a', name: 'Afternoon', hours: 'noon–5pm', from: 12, to: 17 },
+  { key: 'e', name: 'Evening', hours: '5–9pm', from: 17, to: 21 },
+  { key: 'n', name: 'Late night', hours: '9pm–5am', from: 21, to: 29 },
+];
+const todBlock = (hour) => TOD_BLOCKS.find((b) => (hour < 5 ? hour + 24 : hour) >= b.from && (hour < 5 ? hour + 24 : hour) < b.to);
+const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const hourLabel = (h) => (h === 0 ? '12a' : h < 12 ? h + 'a' : h === 12 ? '12p' : (h - 12) + 'p');
+const signPct = (v) => `${v >= 0 ? '▲ +' : '▼ '}${Math.abs(Math.round(v * 100))}%`;
+const MIN_GROUP_PUTTS = 40;
+
+function renderWhen(sessions) {
+  const units = puttUnits(sessions);
+  const need = (msg) => `<p class="fine">${msg}</p>`;
+  if (!units.length) {
+    $('todVerdict').innerHTML = 'Nothing logged yet.';
+    ['todBlocks', 'chartHours', 'dowBlocks'].forEach((id) => { $(id).innerHTML = ''; });
+    return;
+  }
+  const blocks = adjCompare(units, (u) => todBlock(new Date(u.ts).getHours()).key);
+  const hours = adjCompare(units, (u) => new Date(u.ts).getHours());
+  const dows = adjCompare(units, (u) => new Date(u.ts).getDay());
+
+  const withData = TOD_BLOCKS.map((b) => ({ b, g: blocks.groups.get(b.key) })).filter((x) => x.g);
+  const big = withData.filter((x) => x.g.putts >= MIN_GROUP_PUTTS);
+  const pool = big.length >= 2 ? big : withData;
+  const best = pool.length >= 2 ? pool.reduce((a, x) => (x.g.adj > a.g.adj ? x : a)) : null;
+  let verdict;
+  if (withData.length < 2) {
+    const only = withData[0];
+    verdict = `All your putts so far were in the <b>${only.b.name.toLowerCase()}</b> (${only.b.hours}). Putt at another time of day to compare.`;
+  } else {
+    const g = best.g, nm = best.b.name.toLowerCase();
+    const head = `Best so far: <b>${best.b.name}</b> (${best.b.hours}): <b>${Math.round(g.adj * 100)}%</b> made, ${signPct(g.diff)} vs other times.`;
+    if (g.days.size < 2) verdict = `${head}<br><span class="sure-no">Not proven:</span> that's from a single day, so it could just have been a good day. Putt in the ${nm} on another day to check.`;
+    else if (g.putts < MIN_GROUP_PUTTS) verdict = `${head}<br><span class="sure-no">Not proven:</span> only ${g.putts} putts in the ${nm} so far.`;
+    else if (g.z >= 2) verdict = `${head}<br><span class="sure-yes">A clear difference</span> (${g.putts} putts over ${g.days.size} days).`;
+    else if (g.z >= 1.3) verdict = `${head}<br><span class="sure-mid">Leaning ${nm}</span>, but it could still be chance. Keep putting at different times.`;
+    else verdict = `${head}<br><span class="sure-no">No real difference yet:</span> the gap is small enough to be chance.`;
+  }
+  $('todVerdict').innerHTML = verdict;
+
+  const box = (title, sub, g, isBest) => g
+    ? `<div class="split tod${isBest ? ' best' : ''}${g.days.size < 2 || g.putts < MIN_GROUP_PUTTS ? ' thin' : ''}"><span>${title}</span>${Math.round(g.adj * 100)}%<span>${g.putts} putts${g.putts >= MIN_GROUP_PUTTS && blocks.groups.size > 1 ? ' · ' + signPct(g.diff) : ''}</span>${sub ? `<span>${sub}</span>` : ''}</div>`
+    : `<div class="split tod empty"><span>${title}</span>–<span>no putts</span>${sub ? `<span>${sub}</span>` : ''}</div>`;
+  $('todBlocks').innerHTML = TOD_BLOCKS.map((b) => box(b.name, b.hours, blocks.groups.get(b.key), best && best.b === b && best.g.days.size > 1)).join('');
+
+  $('chartHours').innerHTML = hourChart(hours);
+
+  const bestDow = [...dows.groups.values()].filter((g) => g.putts >= MIN_GROUP_PUTTS && g.days.size > 1).sort((a, b) => b.adj - a.adj)[0];
+  $('dowBlocks').innerHTML = dows.groups.size
+    ? [1, 2, 3, 4, 5, 6, 0].map((k) => {
+      const g = dows.groups.get(k);
+      return g ? `<div class="split tod${dows.groups.size > 1 && bestDow === g ? ' best' : ''}${g.days.size < 2 || g.putts < MIN_GROUP_PUTTS ? ' thin' : ''}"><span>${DOW[k]}</span>${Math.round(g.adj * 100)}%<span>${g.putts}</span></div>`
+        : `<div class="split tod empty"><span>${DOW[k]}</span>–<span>0</span></div>`;
+    }).join('')
+    : need('Nothing yet.');
+  $('todNote').innerHTML = `Percentages are adjusted for distance: a time when you happened to putt more from long range isn't marked down for it. ▲/▼ compare with all your other putts. Green = best time with putts on 2+ different days. Faded boxes and bars come from a single day or few putts, so they could be one good or bad day. On the hour chart, the dashed line is your average (${Math.round(blocks.overall * 100)}%) and the thin lines show each hour's likely range.${units.some((u) => !u.exact) ? ' Tests saved before v1.14 are counted at the middle of the test; newer ones putt by putt.' : ''}`;
+}
+
+// Bar per hour of the day (5am first), height = distance-adjusted make %, whisker = 95% range.
+function hourChart(res) {
+  const list = [...res.groups.values()].sort((a, b) => ((a.key + 19) % 24) - ((b.key + 19) % 24));
+  if (!list.length) return '';
+  const first = (list[0].key + 19) % 24, last = (list[list.length - 1].key + 19) % 24;
+  const slots = [];
+  for (let i = first; i <= last; i++) slots.push((i + 5) % 24);
+  const W = 360, H = 180, L = 34, R = 8, T = 12, B = 34;
+  const bw = (W - L - R) / slots.length;
+  const yAt = (v) => T + (1 - v) * (H - T - B);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+    svg += `<line class="grid" x1="${L}" x2="${W - R}" y1="${yAt(t)}" y2="${yAt(t)}"/>`;
+    svg += `<text class="muted" x="${L - 5}" y="${yAt(t) + 4}" text-anchor="end">${t * 100}%</text>`;
+  }
+  const every = Math.ceil(slots.length / 8);
+  slots.forEach((h, i) => {
+    const g = res.groups.get(h);
+    const cx = L + i * bw + bw / 2, w = Math.max(3, Math.min(30, bw * 0.7));
+    if ((i % every === 0) || g) {
+      if (i % every === 0 || slots.length <= 8) svg += `<text class="muted" x="${cx}" y="${H - 18}" text-anchor="middle">${hourLabel(h)}</text>`;
+    }
+    if (!g) return;
+    const op = g.days.size < 2 ? 0.4 : Math.min(1, 0.35 + 0.65 * (g.putts / 80));
+    svg += `<rect x="${cx - w / 2}" y="${yAt(g.adj)}" width="${w}" height="${Math.max(1, yAt(0) - yAt(g.adj))}" rx="3" fill="#338ced" opacity="${op.toFixed(2)}"/>`;
+    const lo = Math.max(0, g.adj - g.ci), hi = Math.min(1, g.adj + g.ci);
+    svg += `<line x1="${cx}" x2="${cx}" y1="${yAt(hi)}" y2="${yAt(lo)}" stroke="#c3c8d0" stroke-width="1.5"/>`;
+    svg += `<line x1="${cx - 3}" x2="${cx + 3}" y1="${yAt(hi)}" y2="${yAt(hi)}" stroke="#c3c8d0" stroke-width="1.5"/>`;
+    if (slots.length <= 12) svg += `<text class="muted small" x="${cx}" y="${H - 5}" text-anchor="middle">${g.putts}</text>`;
+    const tip = `<b>${hourLabel(h)}–${hourLabel((h + 1) % 24)}</b><br>${g.made} of ${g.putts} putts (${Math.round(g.raw * 100)}%)<br>Adjusted for distance: ${Math.round(g.adj * 100)}%<br>Likely range: ${Math.round(lo * 100)}–${Math.round(hi * 100)}%<br>${g.days.size} day${g.days.size === 1 ? '' : 's'}`;
+    svg += `<rect class="hit" x="${L + i * bw}" y="0" width="${bw}" height="${H}" data-tip="${esc(tip)}"/>`;
+  });
+  const oy = yAt(res.overall);
+  svg += `<line x1="${L}" x2="${W - R}" y1="${oy}" y2="${oy}" stroke="#f2f4f7" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.8"/>`;
+  if (slots.length > 12) svg += `<text class="muted small" x="${L + (W - L - R) / 2}" y="${H - 4}" text-anchor="middle">hour of day</text>`;
+  return svg + '</svg>';
+}
+
+// 1st-putt make % after your previous putt went in vs after a miss (same test, distance-adjusted).
+function momentum(sessions) {
+  const units = [];
+  for (const h of sessions) {
+    if (!h.pairs || h.pairs.length < 2) continue;
+    for (let i = 1; i < h.pairs.length; i++) {
+      const prev = h.pairs[i - 1][4], cur = h.pairs[i][4];
+      const prevMade = (prev & 2) ? 1 : 0; // previous putt thrown = that pair's 2nd putt
+      units.push({ ts: h.start + h.pairs[i][0] * 1000, d: DISTS[h.pairs[i][2]], putts: 1, made: cur & 1, after: prevMade, test: h.id });
+    }
+  }
+  if (units.length < 30) return null;
+  // compare within the same test and distance, so a good day doesn't look like momentum
+  const r = adjCompare(units, (u) => u.after, (u) => u.test + '|' + u.d);
+  const mk = r.groups.get(1), ms = r.groups.get(0);
+  if (!mk || !ms) return null;
+  return { mk, ms };
+}
+
 const f1 = (v) => (v === null || v === undefined ? '–' : v.toFixed(1));
 const p0 = (v) => (v === null || v === undefined ? '–' : Math.round(v * 100) + '%');
+
+// Leader vs every other disc: how sure is the gap?
+const SURE_MIN_PAIRS = 10;
+function rankSureHtml(list) {
+  const ok = list.filter((r) => r.score !== null && r.se !== null);
+  if (ok.length < 2) return '';
+  if (ok.some((r) => r.pairs < SURE_MIN_PAIRS)) return `<p class="fine">Shows once every disc has at least ${SURE_MIN_PAIRS} pairs logged.</p>`;
+  const lead = ok[0];
+  return `<ul class="sure-list">${ok.slice(1).map((r) => {
+    const gap = lead.score - r.score;
+    const q = sureness(lead, r, Math.min(lead.pairs, r.pairs));
+    return `<li><span><i class="chip" style="background:${lead.color}"></i>${esc(lead.name)} over <i class="chip" style="background:${r.color}"></i>${esc(r.name)} <small>${gap > 0.05 ? `by ${gap.toFixed(1)} pts` : 'level'}</small></span><span>${gap > 0.05 ? sureText(q) : '<b class="sure-no">dead even</b> so far'}</span></li>`;
+  }).join('')}</ul>`;
+}
 
 function renderTrends() {
   const sessions = trendSessions();
@@ -870,34 +1138,66 @@ function renderTrends() {
   let extra = '';
   if (perTest.length) {
     const vals = perTest.map((q) => q.v);
-    const bestT = perTest.reduce((a, q) => (q.v > a.v ? q : a));
+    const solidT = perTest.filter((q) => solidTest(q.h));
+    const pickFrom = solidT.length ? solidT : perTest;
+    const bestT = pickFrom.reduce((a, q) => (q.v > a.v ? q : a));
     const last = perTest[perTest.length - 1];
     extra += stat('Tests', perTest.length, `${all.putts} putts total`);
-    extra += stat('Best test', p0(bestT.v), esc(bestT.h.label || fmtDate(bestT.h.start)));
-    extra += stat('Latest test', p0(last.v), last.h.current ? 'current, unsaved' : esc(last.h.label || fmtDate(last.h.start)));
-    if (vals.length > 1) {
-      const avg = vals.reduce((a, v) => a + v, 0) / vals.length;
-      extra += stat('Latest vs avg', `${last.v >= avg ? '▲ +' : '▼ '}${Math.round((last.v - avg) * 100)}%`, `your avg is ${p0(avg)} per test`);
+    extra += stat('Best test', p0(bestT.v), esc(bestT.h.label || fmtDate(bestT.h.start)) + (solidT.length && solidT.length < perTest.length ? ' · tests under half done skipped' : ''));
+    extra += stat('Latest test', p0(last.v), (last.h.current ? 'current, unsaved' : esc(last.h.label || fmtDate(last.h.start))) + (last.h.n < last.h.slots ? ` · ${last.h.n}/${last.h.slots} pairs` : ''));
+    const before = perTest.slice(0, -1);
+    if (before.length) {
+      const o = overallFrom(before.flatMap((q) => q.h.molds));
+      const prevAvg = o.made / o.putts;
+      const lo = overallFrom(last.h.molds);
+      const q = prevAvg * (1 - prevAvg) || 0.01;
+      const z = (last.v - prevAvg) / Math.sqrt(q / lo.putts + q / o.putts);
+      extra += stat('Latest vs before', signPct(last.v - prevAvg), `your earlier tests: ${p0(prevAvg)}${Math.abs(z) < 2 ? ' · within normal ups and downs' : last.v > prevAvg ? ' · a real step up' : ' · a real dip'}`);
     }
   }
-  // consistency (you, all discs)
-  const testSd = sdev(perTest.map((q) => q.v));
-  if (testSd !== null) extra += stat('Test-to-test swing', `±${Math.round(testSd * 100)}%`, 'how much your make % changes between tests');
+  // consistency (you, all discs); "luck alone" = the swing you'd see with no real change at all
+  const pAll = all.putts ? all.made / all.putts : 0.5;
+  const luck = (putts) => Math.sqrt((pAll * (1 - pAll)) / putts);
+  const solidPer = perTest.filter((q) => solidTest(q.h));
+  const testSd = sdev(solidPer.map((q) => q.v));
+  if (testSd !== null) {
+    const lk = mean(solidPer.map((q) => luck(q.h.n * 2)));
+    extra += stat('Test-to-test swing', `±${Math.round(testSd * 100)}%`, `how much your make % changes between tests · luck alone ±${Math.round(lk * 100)}%`);
+  }
   const rr = sessions.map(roundRows).filter(Boolean);
-  const roundSd = mean(rr.map((rows) => sdev(rows.filter((q) => q.n).map((q) => q.made / (q.n * 2)))).filter((v) => v !== null));
-  if (roundSd !== null) extra += stat('Round-to-round swing', `±${Math.round(roundSd * 100)}%`, 'within a test, averaged');
+  const roundSd = mean(rr.map((rows) => sdev(rows.filter((q) => q.n >= 3).map((q) => q.made / (q.n * 2)))).filter((v) => v !== null));
+  if (roundSd !== null) {
+    const lk = mean(rr.flatMap((rows) => rows.filter((q) => q.n >= 3).map((q) => luck(q.n * 2))));
+    extra += stat('Round-to-round swing', `±${Math.round(roundSd * 100)}%`, `within a test, averaged · luck alone ±${Math.round(lk * 100)}%`);
+  }
   if (rr.length) {
     const sumR = (pick) => rr.reduce((a, rows) => { const q = pick(rows); return { n: a.n + q.n, made: a.made + q.made }; }, { n: 0, made: 0 });
     const r1 = sumR((rows) => rows[0]), rl = sumR((rows) => rows[rows.length - 1]);
     if (r1.n && rl.n) {
-      const diff = Math.round((rl.made / (rl.n * 2) - r1.made / (r1.n * 2)) * 100);
-      extra += stat('Warm-up / fatigue', `${diff >= 0 ? '▲ +' : '▼ '}${diff}%`, `round 1 ${pct(r1.made, r1.n * 2)} → last round ${pct(rl.made, rl.n * 2)}`);
+      const a = r1.made / (r1.n * 2), b = rl.made / (rl.n * 2);
+      const q = pAll * (1 - pAll) || 0.01;
+      const z = (b - a) / Math.sqrt(q / (r1.n * 2) + q / (rl.n * 2));
+      extra += stat('Warm-up / fatigue', signPct(b - a), `round 1 ${pct(r1.made, r1.n * 2)} → last round ${pct(rl.made, rl.n * 2)}${Math.abs(z) < 2 ? ' · could be chance' : b > a ? ' · you warm up' : ' · you tire'}`);
     }
   }
-  const d0 = all.byD[DISTS[0]], dN = all.byD[DISTS[DISTS.length - 1]];
-  if (d0.n && dN.n) {
-    const drop = ((d0.first + d0.second) / (d0.n * 2) - (dN.first + dN.second) / (dN.n * 2)) / (DISTS.length - 1);
-    extra += stat('Distance drop-off', `${Math.round(drop * 100)}%`, 'make % lost per 5 ft');
+  // distance drop-off: weighted least-squares slope of make % across all distances
+  const dpts = DISTS.map((d) => ({ d, n: all.byD[d].n, v: all.byD[d].n ? (all.byD[d].first + all.byD[d].second) / (all.byD[d].n * 2) : null })).filter((q) => q.n);
+  if (dpts.length >= 2) {
+    const W = dpts.reduce((a, q) => a + q.n, 0);
+    const mx = dpts.reduce((a, q) => a + q.d * q.n, 0) / W, my = dpts.reduce((a, q) => a + q.v * q.n, 0) / W;
+    const den = dpts.reduce((a, q) => a + q.n * (q.d - mx) ** 2, 0);
+    const slope = den ? dpts.reduce((a, q) => a + q.n * (q.d - mx) * (q.v - my), 0) / den : 0;
+    extra += stat('Distance drop-off', `${Math.round(-slope * 5 * 100)}%`, 'make % lost per 5 ft (all distances)');
+  }
+  const mo = momentum(sessions);
+  if (mo) {
+    const z = mo.mk.diff !== undefined ? (mo.mk.adj - mo.ms.adj) / Math.sqrt((pAll * (1 - pAll) || 0.01) * (1 / mo.mk.putts + 1 / mo.ms.putts)) : 0;
+    extra += stat('Momentum', `${Math.round(mo.mk.adj * 100)}% / ${Math.round(mo.ms.adj * 100)}%`, `1st putt after a make / after a miss${Math.abs(z) < 2 ? ' · could be chance' : mo.mk.adj > mo.ms.adj ? ' · makes carry over' : ' · you bounce back'}`);
+  }
+  const timed = sessions.filter((h) => h.n > 1 && h.end > h.start);
+  if (timed.length) {
+    const secs = timed.reduce((a, h) => a + (h.end - h.start) / 1000, 0) / timed.reduce((a, h) => a + h.n - 1, 0);
+    extra += stat('Pace', `${Math.round(secs)} s`, 'per pair, on average');
   }
   // pair extras from tests saved with v1.7+
   const xs = sessions.map((h) => h.x).filter((x) => x && x.pairs);
@@ -908,21 +1208,26 @@ function renderTrends() {
   }, { pairs: 0, both: 0, none: 0, firstMiss: 0, comeback: 0, bestStreak: 0 }) : null;
   $('myAllTime').innerHTML = sessions.length ? totalsCard(all, ax, extra) : '';
   $('allTimeCards').innerHTML = ranked.map((r) => {
-    const trend = r.slope === null ? '' : ` · Trend ${r.slope >= 0 ? '▲ +' : '▼ '}${r.slope.toFixed(1)}/test`;
+    const trend = r.slope === null ? '' : ` · Trend ${r.slope >= 0 ? '▲ +' : '▼ '}${Math.abs(r.slope).toFixed(1)}/test`;
+    const range = r.se !== null ? `likely ${Math.max(0, r.avg - 1.96 * r.se).toFixed(0)}–${Math.min(NORM_TOTAL, r.avg + 1.96 * r.se).toFixed(0)}` : '';
     return `
     <div class="card ${r.rank === 1 ? 'first' : ''}">
       <div class="rank">${r.rank}</div>
       <div class="card-name"><i class="chip" style="background:${r.ent.color}"></i>${esc(r.ent.name)}</div>
-      <div class="card-score">${f1(r.avg)}<small> avg</small></div>
-      <div class="card-meta">${r.tests} test${r.tests === 1 ? '' : 's'} · ${r.wins} win${r.wins === 1 ? '' : 's'} · avg rank ${f1(r.avgRank)} · 1st-putt ${p0(r.firstPct)}</div>
+      <div class="card-score">${f1(r.avg)}<small>/60</small></div>
+      <div class="card-meta">${r.tests} test${r.tests === 1 ? '' : 's'} · ${r.pairs} pairs · ${r.wins} win${r.wins === 1 ? '' : 's'} · avg place ${f1(r.avgRank)} · 1st-putt ${p0(r.firstPct)}</div>
+      <div class="card-meta wide">Score ${range}${r.missing ? ` · <i>no putts at ${r.missing} distance${r.missing === 1 ? '' : 's'} yet</i>` : ''}</div>
       <div class="card-meta wide">Best ${f1(r.best)} · Worst ${f1(r.worst)} · Last 3 ${f1(r.last3)}${trend}</div>
       <div class="card-meta wide">Consistency: ${r.sd === null ? 'needs 2+ tests' : `±${f1(r.sd)} pts between tests`}${r.roundSd !== null ? ` · ±${Math.round(r.roundSd * 100)}% between rounds` : ''}${r.feel ? ` · Feel ${r.feel.toFixed(1)}/5` : ''}</div>
       <div class="card-splits">${DISTS.map((d) => `<div class="split"><span>${d} ft</span>${p0(r.distPct[d].pts)}<span>1st ${p0(r.distPct[d].first)}</span></div>`).join('')}</div>
     </div>`;
   }).join('');
 
+  $('rankSure').innerHTML = rankSureHtml(ranked.map((r) => ({ name: r.ent.short, color: r.ent.color, score: r.avg, se: r.se, pairs: r.pairs })));
+  renderWhen(sessions);
+
   $('bestByDist').innerHTML = ranked.length ? DISTS.map((d) => {
-    const best = (key) => [...ranked].filter((r) => r.distPct[d][key] !== null)
+    const best = (key) => [...ranked].filter((r) => r.distPct[d][key] !== null && r.distPct[d].n >= Math.min(5, Math.max(...ranked.map((x) => x.distPct[d].n))))
       .sort((a, b) => b.distPct[d][key] - a.distPct[d][key])[0];
     const bp = best('pts'), bf = best('first');
     return `<div class="split"><span>${d} ft</span>${bp ? esc(bp.ent.short) + ' ' + p0(bp.distPct[d].pts) : '–'}<span>1st: ${bf ? esc(bf.ent.short) + ' ' + p0(bf.distPct[d].first) : '–'}</span></div>`;
@@ -1076,14 +1381,14 @@ function consistencyChart(ranked) {
     const cy = T + i * row + row / 2;
     const c = r.ent.color;
     svg += `<text x="${L - 6}" y="${cy + 4}" text-anchor="end">${esc(r.ent.short)}</text>`;
-    if (r.tests > 1) {
+    if (r.sd !== null) {
       svg += `<line x1="${x(r.worst)}" x2="${x(r.best)}" y1="${cy}" y2="${cy}" stroke="${c}" stroke-width="2" stroke-linecap="round" opacity="0.6"/>`;
       svg += `<rect x="${x(r.avg - r.sd)}" y="${cy - 6}" width="${Math.max(2, x(r.avg + r.sd) - x(r.avg - r.sd))}" height="12" rx="4" fill="${c}" opacity="0.35"/>`;
     }
     svg += `<circle cx="${x(r.avg)}" cy="${cy}" r="5.5" fill="${c}" stroke="#1c1f24" stroke-width="2"/>`;
-    svg += `<text x="${W - R + 6}" y="${cy + 4}">${r.tests > 1 ? `±${f1(r.sd)}` : '<tspan class="muted">1 test</tspan>'}</text>`;
-    const tip = `<b>${esc(r.ent.name)}</b> · ${r.tests} test${r.tests === 1 ? '' : 's'}<br>Average ${f1(r.avg)}<br>` +
-      (r.tests > 1 ? `Best ${f1(r.best)} · Worst ${f1(r.worst)}<br>Typical range ${f1(r.avg - r.sd)}–${f1(r.avg + r.sd)}` : 'Needs 2+ tests for a range');
+    svg += `<text x="${W - R + 6}" y="${cy + 4}">${r.sd !== null ? `±${f1(r.sd)}` : '<tspan class="muted">1 test</tspan>'}</text>`;
+    const tip = `<b>${esc(r.ent.name)}</b> · ${r.counted} test${r.counted === 1 ? '' : 's'} counted<br>Score ${f1(r.avg)}<br>` +
+      (r.sd !== null ? `Best ${f1(r.best)} · Worst ${f1(r.worst)}<br>Typical range ${f1(r.avg - r.sd)}–${f1(r.avg + r.sd)}` : 'Needs 2+ tests for a range');
     svg += `<rect class="hit" x="0" y="${T + i * row}" width="${W}" height="${row}" data-tip="${esc(tip)}"/>`;
   });
   return svg + '</svg>';
@@ -1130,7 +1435,7 @@ const PLACE_LABELS = ['1st', '2nd', '3rd', '4th or lower'];
 
 // Stacked bars: how often each disc finished 1st, 2nd, 3rd, lower.
 function placesChart(ranked) {
-  const most = Math.max(...ranked.map((r) => r.tests), 1);
+  const most = Math.max(...ranked.map((r) => r.places.reduce((x, y) => x + y, 0)), 1);
   const W = 360, L = 66, R = 62, row = 30, bar = 20, T = 6, A = 18;
   const H = T + ranked.length * row + A;
   const x = (v) => (v / most) * (W - L - R);
@@ -1151,7 +1456,7 @@ function placesChart(ranked) {
       cx += full;
     });
     svg += `<text x="${cx + 6}" y="${y + bar / 2 + 4}">${r.wins}<tspan class="muted"> win${r.wins === 1 ? '' : 's'}</tspan></text>`;
-    const tip = `<b>${esc(r.ent.name)}</b> · ${r.tests} test${r.tests === 1 ? '' : 's'}<br>` + r.places.map((v, k) => `${PLACE_LABELS[k]}: ${v}`).join('<br>');
+    const tip = `<b>${esc(r.ent.name)}</b> · ${r.counted} test${r.counted === 1 ? '' : 's'} counted<br>` + r.places.map((v, k) => `${PLACE_LABELS[k]}: ${v}`).join('<br>');
     svg += `<rect class="hit" x="0" y="${T + i * row}" width="${W}" height="${row}" data-tip="${esc(tip)}"/>`;
   });
   return svg + '</svg>';

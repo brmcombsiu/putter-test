@@ -7,7 +7,7 @@ An offline tracker for an indoor putting test (two-disc pairs per station). Plai
 **Test grid:** your discs (2–8, default 5) × 4 distances (20/25/30/35 ft) × **2, 3 or 5 rounds**. With 5 discs that's **40, 60 or 100 pairs** (80, 120 or 200 putts).
 **Scoring:** 1st-putt make = 2, 2nd-putt make = 1, both = 3. Max per disc: 3 × rounds per distance (6 / 9 / 15) and 12 × rounds in total (24 / 36 / 60).
 
-**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.13.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
+**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.14.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
 
 Default discs: JK Pro Aviar · KC Pro Aviar · Gateway Wizard · Dynamic Discs Judge · Discraft Focus. Change them in **Settings**.
 
@@ -125,6 +125,20 @@ Ties are broken by 1st-putt makes, then the feel score (Feel tab), then fewer sp
 
 > Data lives only in this browser on this phone. Export a JSON backup after each session. Clearing Chrome's site data or uninstalling the app erases it.
 
+### Statistics (Trends)
+
+- **When do you putt best?** Your make % by time of day (morning, afternoon, evening, late night), by hour, and by day of the week. Each figure is **adjusted for distance**: a time when you happened to putt more from 35 ft isn't marked down for it. The verdict only calls a time "a clear difference" when the gap is too big to be chance *and* the putts come from at least two different days, so one good evening can't crown "evenings". Faded boxes and bars are single-day or small samples.
+- **Is the leader really better?** For the top disc against each other disc: how sure you can be (%) that it truly putts better rather than just being luckier so far, and roughly how many more full tests would settle it. The Standings tab shows the same for the current test, once every disc has 10+ pairs.
+- **All-time scores** (out of 60) count every putt once, with each distance weighted equally, so a short partial test weighs less than a full one. Each score shows a *likely* range that narrows as you log more. Best, worst, wins, places, consistency and the per-test trend only use tests that are at least half finished. Trend needs 3+ tests.
+- **Your stats** include:
+  - swings with a "luck alone" baseline (how much you'd vary even if your putting never changed)
+  - warm-up/fatigue and latest-vs-earlier, each flagged when the change could be chance
+  - distance drop-off across all four distances
+  - **Momentum**: 1st-putt % after a make vs after a miss, compared within the same test so a good day doesn't look like momentum
+  - **Pace**: seconds per pair
+- From v1.14 every saved test also stores its individual pairs (about 3 KB per test), so time-of-day and momentum are exact for new tests. Older tests count at the middle of the test.
+
+
 ## Run locally (computer)
 
 You need any static file server. The service worker won't run from `file://`.
@@ -196,18 +210,20 @@ If you ever want a Play-style APK, the same folder can be wrapped with [Bubblewr
                 "spit": false, "note": "", "ts": 1766200000000 }
   },
   "feel": [ { "clean": 4, "grip": 5, "flight": 3, "conf": 4, "tags": ["Grippy"], "matched": "Y", "extraSpits": 0, "notes": "" } ],
-  "settings": { "autoAdvance": true, "order": "station", "keepAwake": true, "includeCurrent": false, "autoMax": true, "rounds": 5 },
+  "settings": { "autoAdvance": true, "order": "walk", "keepAwake": true, "includeCurrent": false, "autoMax": true, "rounds": 5 },
   "history": [
     { "id": "…", "label": "Jan league night", "start": 1766200000000, "end": 1766203600000, "n": 100, "rounds": 5, "slots": 100,
       "molds": [ { "name": "JK Pro Aviar", "short": "JK Aviar", "rank": 1, "total": 48, "n": 20,
                    "first": 16, "second": 12, "byDist": {"20": 15, "25": 13, "30": 11, "35": 9},
                    "nByDist": {"20": 5, "…": 5}, "firstByDist": {"20": 5, "…": 4},
-                   "spits": 1, "clean": 4, "matched": "Y", "notes": "" } ] }
+                   "spits": 1, "clean": 4, "matched": "Y", "notes": "" } ],
+      "pairs": [ [0, 0, 0, 1, 3], [24, 1, 0, 1, 1], "…" ] }
   ]
 }
 ```
 
 - `m` is the disc's position in `molds`, `d` is the distance in ft and `c` is the round.
 - Each entry's key is `m-d-c`, so every slot holds at most one entry.
+- A saved test's `pairs` (v1.14+) lists every pair in order: `[seconds after the first putt, disc index in that test's molds, distance index (0 = 20 ft), round, bits]`, where bits are 1 = 1st putt made, 2 = 2nd putt made, 4 = spit-out.
 - `starts[d][c-1]` is the disc that leads off that round at that distance.
 - History records store per-disc totals, not individual putts.

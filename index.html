@@ -85,6 +85,7 @@
 
       <h2>Standings</h2>
       <div id="leaderboard" class="cards"></div>
+      <div id="standSure"></div>
 
       <h2>Total score by distance</h2>
       <div class="legend" id="distLegend"></div>
@@ -105,7 +106,7 @@
 
       <h2>You: all-time totals &amp; consistency</h2>
       <div id="myAllTime"></div>
-      <p class="fine">Swing = typical up-and-down (1 standard deviation); smaller means more consistent. Warm-up / fatigue compares your first round with your last. Pair stats (both made, comeback, streak) and round-by-round results are saved for tests from v1.7 on.</p>
+      <p class="fine">Swing = typical up-and-down (1 standard deviation); smaller means more consistent. "Luck alone" is the swing you'd see even if your putting never changed, so a swing close to it means you're very steady. Warm-up / fatigue compares your first round with your last. Momentum compares your 1st putt right after a make with right after a miss (tests saved from v1.14 on). Pair stats (both made, comeback, streak) and round-by-round results are saved for tests from v1.7 on.</p>
 
       <h3 class="chart-title">Your make % per test</h3>
       <div class="legend" id="distTrendLegend"></div>
@@ -114,9 +115,23 @@
       <h3 class="chart-title">Make % by round <small>do you warm up or tire?</small></h3>
       <div id="chartRounds" class="chart" role="img" aria-label="Bar chart of your make percentage in each round number"></div>
 
+      <h2>When do you putt best?</h2>
+      <p class="tod-verdict" id="todVerdict"></p>
+      <h3 class="chart-title">Time of day</h3>
+      <div id="todBlocks" class="tod-grid"></div>
+      <h3 class="chart-title">Make % by hour <small>adjusted for distance</small></h3>
+      <div id="chartHours" class="chart" role="img" aria-label="Bar chart of your make percentage in each hour of the day"></div>
+      <h3 class="chart-title">Day of the week</h3>
+      <div id="dowBlocks" class="tod-grid dow"></div>
+      <p class="fine" id="todNote"></p>
+
       <h2>All-time standings by disc</h2>
       <div id="allTimeCards" class="cards"></div>
-      <p class="fine">Avg = average score per test, out of 60 (partial and shorter tests are scaled to 60). Consistency: ± pts = how much the score varies from test to test; ± % = how much it varies round to round within a test. Lower = steadier. Trend = points gained or lost per test.</p>
+      <p class="fine">Score = all your putts with that disc, out of 60. Each distance counts equally, and every putt counts once, so a short partial test weighs less than a full one. <i>Likely</i> = the range the disc's true score probably sits in (95%), given the putts so far; it narrows as you log more. Best, worst, wins, places, consistency and trend use tests at least half finished. Consistency: ± pts = how much the score varies from test to test; ± % = how much it varies round to round within a test. Lower = steadier. Trend (3+ tests) = points gained or lost per test.</p>
+
+      <h3 class="chart-title">Is the leader really better?</h3>
+      <div id="rankSure"></div>
+      <p class="fine">How sure you can be that the top disc truly putts better for you, not just luckier so far. 95% or more is a clear gap. Below that, the line estimates how many more full tests it would take to settle it.</p>
 
       <h3 class="chart-title">Score over time</h3>
       <select id="trendMetric" aria-label="Trend metric">
@@ -380,6 +395,9 @@
 
       <h4>What's new in <span id="aboutVer2"></span></h4>
       <ul>
+        <li><b>When do you putt best?</b> in Trends: make % by time of day, by hour and by day of the week, adjusted for distance, with a plain verdict on whether the difference is real.</li>
+        <li><b>Is the leader really better?</b> How sure you can be that the top disc beats each other one, and roughly how many more tests would settle it (Trends, and for the current test in Standings).</li>
+        <li>Sturdier stats: all-time scores weigh every putt once (partial tests no longer count as much as full ones), each score shows a likely range, and new Momentum and Pace stats.</li>
         <li>Auto-advance is on by default, and the default order now walks the distances: every disc at 20 ft, then 25, 30, 35, then the next round.</li>
         <li><b>New test</b> is at the top of Settings (<b>This test</b>), with a new <b>Start over without saving</b> option. When a test is complete, a <b>Save to Trends &amp; start new</b> button appears on the Entry screen.</li>
         <li>Grid colours match the outcome buttons, with a legend.</li>
