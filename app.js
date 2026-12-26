@@ -5,7 +5,7 @@
    (default: 5 discs = 100 pairs). Data lives in localStorage.
    ========================================================= */
 
-const APP_VERSION = '1.14.0'; // keep in step with CACHE in sw.js
+const APP_VERSION = '1.15.0'; // keep in step with CACHE in sw.js
 const DEFAULT_MOLDS = [
   { name: 'JK Pro Aviar',        short: 'JK Aviar' },
   { name: 'KC Pro Aviar',        short: 'KC Aviar' },
@@ -1193,11 +1193,6 @@ function renderTrends() {
   if (mo) {
     const z = mo.mk.diff !== undefined ? (mo.mk.adj - mo.ms.adj) / Math.sqrt((pAll * (1 - pAll) || 0.01) * (1 / mo.mk.putts + 1 / mo.ms.putts)) : 0;
     extra += stat('Momentum', `${Math.round(mo.mk.adj * 100)}% / ${Math.round(mo.ms.adj * 100)}%`, `1st putt after a make / after a miss${Math.abs(z) < 2 ? ' · could be chance' : mo.mk.adj > mo.ms.adj ? ' · makes carry over' : ' · you bounce back'}`);
-  }
-  const timed = sessions.filter((h) => h.n > 1 && h.end > h.start);
-  if (timed.length) {
-    const secs = timed.reduce((a, h) => a + (h.end - h.start) / 1000, 0) / timed.reduce((a, h) => a + h.n - 1, 0);
-    extra += stat('Pace', `${Math.round(secs)} s`, 'per pair, on average');
   }
   // pair extras from tests saved with v1.7+
   const xs = sessions.map((h) => h.x).filter((x) => x && x.pairs);
@@ -2622,7 +2617,61 @@ function init() {
 
   const secure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   if ('serviceWorker' in navigator && secure && !document.documentElement.hasAttribute('data-standalone-file')) {
-    navigator.serviceWorker.register('sw.js').catch((err) => console.warn('SW registration failed', err));
+    setupUpdates();
+  } else {
+    $('updateBtn').hidden = true;
+  }
+}
+
+/* ---------------- app updates ---------------- */
+
+// The installed app runs from the phone's offline copy. A new version is fetched in the
+// background; as soon as it has taken over, reload once so it shows right away instead of
+// on the next full restart. (Every tap is already saved, so reloading loses nothing.)
+let swReg = null;
+function setupUpdates() {
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    save();
+    location.reload();
+  });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+    .then((reg) => { swReg = reg; reg.update().catch(() => {}); })
+    .catch((err) => console.warn('SW registration failed', err));
+  // check again whenever the app comes back to the screen (Android keeps it in memory)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && swReg && navigator.onLine) swReg.update().catch(() => {});
+  });
+  $('updateBtn').addEventListener('click', checkForUpdate);
+}
+
+async function checkForUpdate() {
+  if (!navigator.onLine) { toast('No signal: connect to check for updates'); return; }
+  const btn = $('updateBtn');
+  btn.disabled = true; btn.textContent = 'Checking…';
+  try {
+    const res = await fetch('sw.js?check=' + Date.now(), { cache: 'no-store' });
+    const live = ((await res.text()).match(/CACHE = 'putter-test-([^']+)'/) || [])[1];
+    if (live && live !== APP_VERSION) {
+      toast(`Updating to v${live}…`);
+      if (swReg) await swReg.update().catch(() => {});
+      // if the new version hasn't taken over within a few seconds, clear the offline copy and reload
+      setTimeout(async () => {
+        save();
+        const keys = await caches.keys();
+        await Promise.all(keys.filter((k) => k.startsWith('putter-test-')).map((k) => caches.delete(k)));
+        location.reload();
+      }, 4000);
+    } else {
+      toast(`You have the latest version (v${APP_VERSION})`);
+      btn.disabled = false; btn.textContent = 'Check for updates';
+    }
+  } catch (err) {
+    toast('Could not check: ' + (err.message || 'network error'));
+    btn.disabled = false; btn.textContent = 'Check for updates';
   }
 }
 

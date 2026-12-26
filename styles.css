@@ -662,3 +662,8 @@ input[type="password"] { min-height: 44px; padding: 6px 8px; border-radius: 10px
 .sure-list .chip { margin-right: 4px; }
 .split.tod.thin { opacity: 0.6; }
 .split.tod.thin.best { opacity: 1; }
+
+/* ---------- v1.15: version + update check ---------- */
+.version-row { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.version-row .version-line { margin: 0; }
+.btn.small { min-height: 34px; padding: 4px 12px; font-size: 13px; }

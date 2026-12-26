@@ -303,7 +303,10 @@
         </div>
       </section>
       <p class="fine" id="storageNote"></p>
-      <p class="fine version-line">Putter Test <span id="appVersion"></span></p>
+      <div class="version-row">
+        <p class="fine version-line">Putter Test <span id="appVersion"></span></p>
+        <button class="btn small" id="updateBtn" type="button">Check for updates</button>
+      </div>
     </section>
 
     <!-- ============ LOG (opened from Settings) ============ -->
@@ -395,9 +398,11 @@
 
       <h4>What's new in <span id="aboutVer2"></span></h4>
       <ul>
+        <li>Updates now show up as soon as you open the app with signal (it reloads itself once). <b>Settings → Check for updates</b> at the bottom forces it.</li>
+        <li>Removed the Pace stat.</li>
         <li><b>When do you putt best?</b> in Trends: make % by time of day, by hour and by day of the week, adjusted for distance, with a plain verdict on whether the difference is real.</li>
         <li><b>Is the leader really better?</b> How sure you can be that the top disc beats each other one, and roughly how many more tests would settle it (Trends, and for the current test in Standings).</li>
-        <li>Sturdier stats: all-time scores weigh every putt once (partial tests no longer count as much as full ones), each score shows a likely range, and new Momentum and Pace stats.</li>
+        <li>Sturdier stats: all-time scores weigh every putt once (partial tests no longer count as much as full ones), each score shows a likely range, and a new Momentum stat.</li>
         <li>Auto-advance is on by default, and the default order now walks the distances: every disc at 20 ft, then 25, 30, 35, then the next round.</li>
         <li><b>New test</b> is at the top of Settings (<b>This test</b>), with a new <b>Start over without saving</b> option. When a test is complete, a <b>Save to Trends &amp; start new</b> button appears on the Entry screen.</li>
         <li>Grid colours match the outcome buttons, with a legend.</li>

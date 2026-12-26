@@ -7,7 +7,7 @@ An offline tracker for an indoor putting test (two-disc pairs per station). Plai
 **Test grid:** your discs (2–8, default 5) × 4 distances (20/25/30/35 ft) × **2, 3 or 5 rounds**. With 5 discs that's **40, 60 or 100 pairs** (80, 120 or 200 putts).
 **Scoring:** 1st-putt make = 2, 2nd-putt make = 1, both = 3. Max per disc: 3 × rounds per distance (6 / 9 / 15) and 12 × rounds in total (24 / 36 / 60).
 
-**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.14.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
+**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.15.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
 
 Default discs: JK Pro Aviar · KC Pro Aviar · Gateway Wizard · Dynamic Discs Judge · Discraft Focus. Change them in **Settings**.
 
@@ -135,7 +135,6 @@ Ties are broken by 1st-putt makes, then the feel score (Feel tab), then fewer sp
   - warm-up/fatigue and latest-vs-earlier, each flagged when the change could be chance
   - distance drop-off across all four distances
   - **Momentum**: 1st-putt % after a make vs after a miss, compared within the same test so a good day doesn't look like momentum
-  - **Pace**: seconds per pair
 - From v1.14 every saved test also stores its individual pairs (about 3 KB per test), so time-of-day and momentum are exact for new tests. Older tests count at the middle of the test.
 
 
@@ -170,7 +169,7 @@ Chrome only installs a PWA and runs its service worker over **HTTPS** (or `local
 
 ### Option A: GitHub Pages (recommended, free, permanent)
 
-This repository is already published at **https://brmcombsiu.github.io/putter-test/**. Any push to `main` updates it within a minute or two (bump `CACHE` in `sw.js` so phones pick up the change). The steps below are for setting it up from scratch.
+This repository is already published at **https://brmcombsiu.github.io/putter-test/**. Any push to `main` updates it within a few minutes (bump `CACHE` in `sw.js` and `APP_VERSION` in `app.js`). Phones pick up the new version the next time the app opens or comes back to the screen with signal: it reloads itself once. **Settings → Check for updates** (bottom of Settings) forces it. The steps below are for setting it up from scratch.
 
 This is the version that reliably keeps the screen on. Installed from the home screen it also opens straight into full screen (`"display": "fullscreen"` in the manifest) and can rotate freely.
 
