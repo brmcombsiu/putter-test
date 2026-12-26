@@ -7,7 +7,7 @@ An offline tracker for an indoor putting test (two-disc pairs per station). Plai
 **Test grid:** your discs (2–8, default 5) × 4 distances (20/25/30/35 ft) × **2, 3 or 5 rounds**. With 5 discs that's **40, 60 or 100 pairs** (80, 120 or 200 putts).
 **Scoring:** 1st-putt make = 2, 2nd-putt make = 1, both = 3. Max per disc: 3 × rounds per distance (6 / 9 / 15) and 12 × rounds in total (24 / 36 / 60).
 
-**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.11.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
+**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.12.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
 
 Default discs: JK Pro Aviar · KC Pro Aviar · Gateway Wizard · Dynamic Discs Judge · Discraft Focus. Change them in **Settings**.
 
@@ -104,7 +104,9 @@ Ties are broken by 1st-putt makes, then the feel score (Feel tab), then fewer sp
 - **New phone:** connect the same repository and the app offers to load the backup.
 - **Token:** it's stored only on the phone, in a separate storage key. It never goes in backups or JSON exports, and it can only reach the one repository. If it expires, the status turns red; make a new token and connect again.
 
-**Settings tab:** each section is its own card: Discs, Test length, Entering putts (Auto-advance, its order, the entry log), Starting discs, Screen & display (Keep screen from timing out, full screen, rotation, sideways layout), Automatic backup, Export & import files, and Reset.
+**Starting a new test:** when every slot is logged, a green **🏁 Test complete · Save to Trends & start new** button appears on the Entry screen. Any time, **Settings → This test** (the first card) has **Save to Trends & start new test** (you can name the test; an unfinished one is saved as *partial*) and **Start over without saving** (clears this test's putts and feel notes without adding it to Trends; saved tests stay).
+
+**Settings tab:** each section is its own card: This test, Discs, Test length, Entering putts (Auto-advance, its order, the entry log), Starting discs, Screen & display (Keep screen from timing out, full screen, rotation, sideways layout), Automatic backup, Export & import files, and Reset.
 - **Discs in this test:** add a disc (name plus an optional short button label), remove one (✕), rename one (✎) or move one up or down (▲▼).
   - List order sets the throwing order after each round's random lead-off disc.
   - Changes apply to the current test and carry over to new tests.
@@ -116,8 +118,8 @@ Ties are broken by 1st-putt makes, then the feel score (Feel tab), then fewer sp
 - **Export CSV** has the columns `Cycle, Putter Mold, Distance (ft), 1st Putt, 2nd Putt, Pair Points, Notes`. 1st/2nd Putt are `1` (make) or `0` (miss), and "Cycle" is the round number.
 - **Export JSON** saves a full backup: the current test, feel notes, disc list and all saved history. **Import JSON** restores one. Backups from earlier versions still import.
 - **Export history CSV**: one row per disc per saved test (rank, total, distance splits, 1st/2nd makes, spit-outs, ratings, notes).
-- **Two resets:**
-  - **New test (keep history)** saves the current test to Trends (you can name it, e.g. "Jan league night") and starts fresh with the same discs. A test that isn't finished is saved and marked *partial*.
+- **This test** (top of Settings): **Save to Trends & start new test** (name it, e.g. "Jan league night"; unfinished tests are saved as *partial*) or **Start over without saving**.
+- **Reset** (bottom of Settings):
   - **Erase everything** wipes the current test *and* all history. You have to type `ERASE`. Your disc list and settings stay.
 - On Android, the exports open the share sheet, so you can send the file straight to Drive, Gmail or Sheets. If sharing isn't available, the file goes to Downloads.
 

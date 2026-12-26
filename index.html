@@ -49,6 +49,7 @@
 
         <div class="slot-status" id="slotStatus"></div>
         <div class="station-order" id="stationOrder"></div>
+        <button class="btn finish-btn" id="finishBtn" type="button" hidden>🏁 Test complete · Save to Trends &amp; start new</button>
       </div>
 
       <div class="entry-right">
@@ -163,6 +164,15 @@
     <section class="view" id="view-settings" aria-label="Settings">
       <button class="btn wide about-open" id="aboutBtn2" type="button">ⓘ About &amp; getting started</button>
 
+      <section class="set-card test-card">
+        <h2 class="set-head"><span class="set-ico" aria-hidden="true">🆕</span>This test</h2>
+        <p class="test-info" id="testInfo"></p>
+        <button class="btn primary wide" id="newTestBtn" type="button">💾 Save to Trends &amp; start new test</button>
+        <p class="fine">Adds this test to <b>Trends</b> (you can name it), then starts a fresh one with the same discs. An unfinished test is saved as <i>partial</i>.</p>
+        <button class="btn wide" id="discardBtn" type="button">↺ Start over without saving</button>
+        <p class="fine">Clears this test's putts and feel notes <b>without</b> adding it to Trends. Saved tests are kept.</p>
+      </section>
+
       <section class="set-card">
         <h2 class="set-head"><span class="set-ico" aria-hidden="true">🥏</span>Discs in this test</h2>
         <ul class="lineup" id="lineup"></ul>
@@ -273,8 +283,6 @@
       <section class="set-card danger">
         <h2 class="set-head"><span class="set-ico" aria-hidden="true">⚠️</span>Reset</h2>
         <div class="reset-box">
-          <button class="btn primary" id="newTestBtn">New test (keep history)</button>
-          <p class="fine">Saves this test to <b>Trends</b>, then clears the slots and feel notes for a fresh run. All-time stats and your disc list are kept.</p>
           <button class="btn danger" id="eraseBtn">Erase everything</button>
           <p class="fine">Deletes the current test <b>and</b> all saved history. Export a JSON backup first.</p>
         </div>
@@ -351,7 +359,7 @@
         <li>Tap <b>Both</b>, <b>1st Only</b>, <b>2nd Only</b> or <b>Miss Both</b>. It moves to the next disc by itself. Mis-tapped? <b>Undo</b>.</li>
         <li>Turn the phone sideways for big buttons. The timer stops on your last putt.</li>
         <li>Afterwards, rate how each disc felt on the <b>Feel</b> tab.</li>
-        <li>When you're done: <b>Settings → New test</b> saves it to <b>Trends</b> and starts a fresh one.</li>
+        <li>When you finish, tap <b>🏁 Save to Trends &amp; start new</b> on the Entry screen. Any time: <b>Settings → This test</b> (save, or start over without saving).</li>
       </ol>
 
       <h4>The tabs</h4>
@@ -372,6 +380,8 @@
 
       <h4>What's new in <span id="aboutVer2"></span></h4>
       <ul>
+        <li><b>New test</b> is at the top of Settings (<b>This test</b>), with a new <b>Start over without saving</b> option. When a test is complete, a <b>Save to Trends &amp; start new</b> button appears on the Entry screen.</li>
+        <li>Grid colours match the outcome buttons, with a legend.</li>
         <li><b>2-round tests</b>, next to 3 and 5 rounds (buttons now say 2 / 3 / 5 Rounds).</li>
         <li><b>Spit-out</b> stays lit once tapped, shows ✓ when you go back to a pair that has one, and tapping it again removes the spit-out from the stats. Spit-outs get a small marker in the grid.</li>
         <li><b>Automatic backup off the phone</b> to your own private GitHub repository: set it up once in <b>Settings → Automatic backup</b>, and you never have to export JSON by hand again. A new phone can load it back.</li>

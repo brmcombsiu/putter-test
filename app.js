@@ -5,7 +5,7 @@
    (default: 5 discs = 100 pairs). Data lives in localStorage.
    ========================================================= */
 
-const APP_VERSION = '1.11.0'; // keep in step with CACHE in sw.js
+const APP_VERSION = '1.12.0'; // keep in step with CACHE in sw.js
 const DEFAULT_MOLDS = [
   { name: 'JK Pro Aviar',        short: 'JK Aviar' },
   { name: 'KC Pro Aviar',        short: 'KC Aviar' },
@@ -485,7 +485,7 @@ function logOutcome(p1, p2) {
 
   let msg = label + (replaced ? ' — replaced' : '');
   const done = Object.keys(S.entries).length;
-  if (done === totalSlots() && !replaced) msg = `🏁 All ${totalSlots()} logged! Save: Settings → New test`;
+  if (done === totalSlots() && !replaced) msg = `🏁 All ${totalSlots()} logged!`;
   if (S.settings.autoAdvance) advance();
   toast(msg);
   renderAll();
@@ -560,6 +560,11 @@ function renderEntry() {
   html += `<div class="sg-legend">${[3, 2, 1, 0].map((pp) => `<span><i style="background:var(--s${pp})"></i>${OUTCOME_LABEL[pp]}</span>`).join('')}` +
     `${Object.values(entries).some((e) => e.spit) ? '<span><i class="sp"></i>Spit-out</span>' : ''}</div>`;
   $('slotGrid').innerHTML = html;
+
+  // test complete: offer to save it right here instead of the order line
+  const complete = Object.keys(entries).length >= totalSlots();
+  $('finishBtn').hidden = !complete;
+  $('stationOrder').hidden = complete;
 
   $('flagSpit').setAttribute('aria-pressed', cur ? !!cur.spit : draft.spitKey === slotKey(m, d, c));
   $('flagSpit').textContent = cur && cur.spit ? 'Spit-out ✓' : 'Spit-out';
@@ -851,7 +856,7 @@ function renderTrends() {
   const pairs = sessions.reduce((a, h) => a + h.n, 0);
   $('trendSummary').textContent = sessions.length
     ? `${saved} saved test${saved === 1 ? '' : 's'}${sessions.some((h) => h.current) ? ' + current' : ''} · ${pairs} pairs (${pairs * 2} putts) · ${fmtDate(sessions[0].start)} – ${fmtDate(sessions[sessions.length - 1].end)}`
-    : 'No tests yet. When a test is finished, use Settings → "New test" to save it here; each saved test adds a point to these trends.';
+    : 'No tests yet. When a test is finished, tap "Save to Trends & start new" (Entry screen, or Settings → This test); each saved test adds a point to these trends.';
 
   const ents = trendEntities(sessions);
   const ranked = allTimeStats(sessions, ents);
@@ -1936,6 +1941,29 @@ function newTest() {
   toast(n ? `Saved to Trends · new test starts with ${S.molds[S.sel.m].short} at ${DISTS[0]} ft` : 'Fresh test ready');
 }
 
+// Start over: clear this test WITHOUT adding it to Trends. History, settings and discs are kept.
+function discardTest() {
+  const n = Object.keys(S.entries).length;
+  if (!confirm(n
+    ? `Start over without saving?\n\nThe ${n} pair${n === 1 ? '' : 's'} logged in this test and its feel notes will be deleted and NOT added to Trends.\nYour ${S.history.length} saved test${S.history.length === 1 ? '' : 's'} in Trends stay.`
+    : 'Nothing logged yet. Clear feel notes and reshuffle the starting discs?')) return;
+  S = defaultState(S.history, S.settings, S.molds);
+  save();
+  renderAll();
+  toast(n ? `Test cleared (not saved) · starts with ${S.molds[S.sel.m].short} at ${DISTS[0]} ft` : 'Fresh test ready');
+}
+
+function renderTestInfo() {
+  const el = $('testInfo');
+  if (!el) return;
+  const n = Object.keys(S.entries).length;
+  const start = firstScoreTs();
+  const saved = `${S.history.length} saved test${S.history.length === 1 ? '' : 's'} in Trends`;
+  el.innerHTML = n
+    ? `<b>${n}/${totalSlots()}</b> pairs logged · ${rounds()} rounds${S.finishedAt ? ' · <span class="ok">🏁 complete</span>' : ''}<br><small>Started ${new Date(start).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · ${saved}</small>`
+    : `Nothing logged yet · ${rounds()} rounds, ${totalSlots()} pairs<br><small>${saved}</small>`;
+}
+
 // Reset 2: wipe everything, all-time history included. Disc list and settings are kept.
 function eraseAll() {
   const answer = prompt(
@@ -2181,7 +2209,7 @@ function renderAll() {
   renderEntry();
   if (currentView === 'standings') renderStandings();
   if (currentView === 'trends') renderTrends();
-  if (currentView === 'settings') { renderSettings(); renderBackup(); }
+  if (currentView === 'settings') { renderSettings(); renderBackup(); renderTestInfo(); }
   if (currentView === 'log') renderLog();
 }
 
@@ -2266,6 +2294,8 @@ function init() {
     ev.target.value = '';
   });
   $('newTestBtn').addEventListener('click', newTest);
+  $('finishBtn').addEventListener('click', newTest);
+  $('discardBtn').addEventListener('click', discardTest);
   $('eraseBtn').addEventListener('click', eraseAll);
 
   setupFeel();
