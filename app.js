@@ -5,7 +5,7 @@
    (default: 5 discs = 100 pairs). Data lives in localStorage.
    ========================================================= */
 
-const APP_VERSION = '1.9.0'; // keep in step with CACHE in sw.js
+const APP_VERSION = '1.9.1'; // keep in step with CACHE in sw.js
 const DEFAULT_MOLDS = [
   { name: 'JK Pro Aviar',        short: 'JK Aviar' },
   { name: 'KC Pro Aviar',        short: 'KC Aviar' },
@@ -542,11 +542,12 @@ function renderEntry() {
   $('stationOrder').innerHTML = `${d} ft, round ${c} order: ` +
     moldsAt(d, c).map((i) => (i === m ? `<b>${esc(S.molds[i].short)}</b>` : esc(S.molds[i].short))).join(' → ');
 
-  let html = '<div></div>' + DISTS.map((dd) => `<div class="sg-head">${dd} ft</div>`).join('');
+  // current station = the selected distance: its whole column is banded, its label is a solid tag
+  let html = '<div></div>' + DISTS.map((dd) => `<div class="sg-head${dd === d ? ' cur-d' : ''}">${dd} ft</div>`).join('');
   S.molds.forEach((mo, i) => {
     html += `<div class="sg-name ${i === m ? 'cur' : ''}">${esc(mo.short)}</div>`;
     for (const dd of DISTS) {
-      html += `<div class="sg-cells" style="grid-template-columns: repeat(${rounds()}, 1fr)">`;
+      html += `<div class="sg-cells${dd === d ? ' cur-d' : ''}" style="grid-template-columns: repeat(${rounds()}, 1fr)">`;
       for (const cc of cycles()) {
         const e = entries[slotKey(i, dd, cc)];
         const isCur = i === m && dd === d && cc === c;

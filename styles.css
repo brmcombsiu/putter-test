@@ -566,3 +566,15 @@ input[type="password"] { min-height: 44px; padding: 6px 8px; border-radius: 10px
   background: var(--warn); box-shadow: 0 0 0 1px var(--surface);
 }
 #flagSpit[aria-pressed="true"] { background: #5a4206; border-color: var(--warn); border-style: solid; color: #fff; font-weight: 700; }
+
+/* ---------- v1.9.1: current station stands out in the slot grid ---------- */
+/* opaque tint (surface + accent) so the overlapping shadows join into one even band */
+.slotgrid { --band: #203a5c; }
+.sg-head.cur-d {
+  background: var(--accent); color: #fff; font-weight: 800; border-radius: 6px; padding: 2px 0;
+  box-shadow: 0 0 0 3px var(--band);
+}
+.sg-cells.cur-d { background: var(--band); box-shadow: 0 0 0 3px var(--band); border-radius: 2px; }
+.sg-cells.cur-d .cell:not([data-p]) { background: #3a4b66; }
+.sg-name.cur { color: var(--accent); font-weight: 800; }
+.sg-name.cur::before { content: '▸ '; }
