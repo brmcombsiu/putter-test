@@ -578,3 +578,34 @@ input[type="password"] { min-height: 44px; padding: 6px 8px; border-radius: 10px
 .sg-cells.cur-d .cell:not([data-p]) { background: #3a4b66; }
 .sg-name.cur { color: var(--accent); font-weight: 800; }
 .sg-name.cur::before { content: '▸ '; }
+
+/* ---------- v1.10: settings as separate cards ---------- */
+#view-settings .about-open { margin: 6px 0 14px; }
+.set-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  padding: 0 14px 12px; margin-bottom: 14px; overflow: hidden;
+}
+.set-card > .set-head {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 -14px 10px; padding: 11px 14px;
+  background: var(--surface-2); border-bottom: 1px solid var(--line);
+  color: var(--text); font-size: 14px; letter-spacing: .05em;
+}
+.set-ico { font-size: 17px; line-height: 1; width: 22px; text-align: center; letter-spacing: 0; }
+.set-card > :last-child { margin-bottom: 0; }
+.set-card .switch { display: flex; color: var(--text); }
+.set-card .bk-box, .set-card .reset-box { background: none; padding: 0; border-radius: 0; }
+.set-card .btn.wide { margin: 4px 0; }
+.set-card .lineup { margin-top: 0; }
+.set-divider { height: 1px; background: var(--line); margin: 10px -14px; }
+.set-card .awake-status { margin: -4px 0 6px 30px; }
+.set-card.danger { border-color: #7a2f31; }
+.set-card.danger > .set-head { background: #2a1a1c; border-bottom-color: #7a2f31; color: #ffb4b4; }
+
+/* landscape: use the room the old toggles took for a bigger grid and buttons */
+@media (orientation: landscape) and (max-height: 600px) {
+  .cell { height: 12px; }
+  .slotgrid { gap: 3px 5px; }
+  .seg button, #moldSel button { min-height: 46px; }
+  .entry-foot .btn, .rounds-seg button { min-height: 46px; }
+}

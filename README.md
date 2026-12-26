@@ -7,7 +7,7 @@ An offline tracker for an indoor putting test (two-disc pairs per station). Plai
 **Test grid:** your discs (2–8, default 5) × 4 distances (20/25/30/35 ft) × **2, 3 or 5 rounds**. With 5 discs that's **40, 60 or 100 pairs** (80, 120 or 200 putts).
 **Scoring:** 1st-putt make = 2, 2nd-putt make = 1, both = 3. Max per disc: 3 × rounds per distance (6 / 9 / 15) and 12 × rounds in total (24 / 36 / 60).
 
-**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.9.1). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
+**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.10.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
 
 Default discs: JK Pro Aviar · KC Pro Aviar · Gateway Wizard · Dynamic Discs Judge · Discraft Focus. Change them in **Settings**.
 
@@ -30,7 +30,7 @@ build-single.py        bundles everything into dist/putter-test.html
 - Tap **⤡** to get the header and tabs back, or **⤢** in the header to maximize again.
 - **Settings → Display:** *Start maximized*, *Screen rotation in full screen* (lock sideways, lock upright or don't lock), and which side the outcome buttons go on when sideways.
 
-**Sideways (landscape) layout:** turn the phone sideways and the Entry screen splits in two. The four big outcome buttons and Spit-out/Note sit on one side (right by default, for your right thumb). On the other side are the slot map, disc/distance/round buttons, Undo, the 2 / 3 / 5 Rounds buttons and the toggles.
+**Sideways (landscape) layout:** turn the phone sideways and the Entry screen splits in two. The four big outcome buttons and Spit-out/Note sit on one side (right by default, for your right thumb). On the other side are the slot map, disc/distance/round buttons, Undo and the 2 / 3 / 5 Rounds buttons.
 - When maximized, everything fits on one screen with no scrolling.
 - The timer, ⤡ and pop-up messages stay on the selector side, so they never cover the outcome buttons.
 - With the header and tabs showing, the sideways screen is too short to fit everything, so it scrolls a little.
@@ -60,7 +60,7 @@ build-single.py        bundles everything into dist/putter-test.html
   - It uses Chrome's Wake Lock, which **only works when the app is opened from a secure web address**, e.g. the GitHub Pages install below. It does not work for a file opened from Downloads.
   - Otherwise, for example in a file opened from Downloads, it plays a tiny silent looping video behind the timer as a fallback. Many current phones ignore this, so the screen may still sleep.
   - A status line under the checkbox says which method is running. Any tap turns it back on if the phone dropped it.
-  - If the screen still dims, either host the app (below), or raise **Settings → Display → Screen timeout** on the phone for the session. **Settings → Keeping the screen on** shows which situation you're in.
+  - If the screen still dims, either host the app (below), or raise **Settings → Display → Screen timeout** on the phone for the session. **Settings → Screen & display** shows which situation you're in.
 
 **Standings tab → Your totals (all discs):** how you shot overall in this test, whatever the disc:
 - % of all putts made (e.g. 136 of 200), 1st-putt %, 2nd-putt %, and points % (of the maximum for pairs logged)
@@ -103,7 +103,7 @@ Ties are broken by 1st-putt makes, then the feel score (Feel tab), then fewer sp
 - **New phone:** connect the same repository and the app offers to load the backup.
 - **Token:** it's stored only on the phone, in a separate storage key. It never goes in backups or JSON exports, and it can only reach the one repository. If it expires, the status turns red; make a new token and connect again.
 
-**Settings tab**
+**Settings tab:** each section is its own card: Discs, Test length, Entering putts (Auto-advance, its order, the entry log), Starting discs, Screen & display (Keep screen from timing out, full screen, rotation, sideways layout), Automatic backup, Export & import files, and Reset.
 - **Discs in this test:** add a disc (name plus an optional short button label), remove one (✕), rename one (✎) or move one up or down (▲▼).
   - List order sets the throwing order after each round's random lead-off disc.
   - Changes apply to the current test and carry over to new tests.

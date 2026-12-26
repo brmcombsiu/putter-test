@@ -74,11 +74,6 @@
             <button role="radio" data-rounds="5" aria-checked="true">5 Rounds<small class="rounds-count" data-for="5"></small></button>
           </div>
         </div>
-        <div class="toggle-row">
-          <label class="switch"><input type="checkbox" id="autoAdv"><span>Auto-advance</span></label>
-          <label class="switch"><input type="checkbox" id="wakeLock"><span>Keep screen from timing out</span></label>
-        </div>
-        <div class="awake-status" id="wakeStatus"></div>
       </div>
     </section>
 
@@ -167,111 +162,123 @@
     <!-- ============ SETTINGS ============ -->
     <section class="view" id="view-settings" aria-label="Settings">
       <button class="btn wide about-open" id="aboutBtn2" type="button">ⓘ About &amp; getting started</button>
-      <h2>Discs in this test</h2>
-      <ul class="lineup" id="lineup"></ul>
-      <form class="add-disc" id="addDiscForm" autocomplete="off">
-        <input type="text" id="addName" maxlength="40" placeholder="Disc name" required>
-        <input type="text" id="addShort" maxlength="10" placeholder="Label (optional)">
-        <button class="btn primary" type="submit">Add disc</button>
-      </form>
-      <p class="fine" id="lineupNote"></p>
 
-      <h2>Test length</h2>
-      <div class="rounds-seg big" role="radiogroup" aria-label="Test length">
-        <button role="radio" data-rounds="2" aria-checked="false">2 Rounds<small class="rounds-count" data-for="2"></small></button>
-        <button role="radio" data-rounds="3" aria-checked="false">3 Rounds<small class="rounds-count" data-for="3"></small></button>
-        <button role="radio" data-rounds="5" aria-checked="true">5 Rounds<small class="rounds-count" data-for="5"></small></button>
-      </div>
-      <p class="fine">Rounds = how many times each disc is thrown from each distance. You can switch at any time; the choice carries over to new tests. Switching to fewer rounds deletes anything already logged in the rounds you drop (it asks first). Trends scale every test to 60 points, so tests of any length compare fairly; more rounds give more reliable results.</p>
-
-      <h2>Display</h2>
-      <label class="switch"><input type="checkbox" id="autoMax"><span>Start maximized (full screen, no header or tabs)</span></label>
-      <p class="fine">Use ⤢ in the header to maximize and ⤡ in the corner to get the header and tabs back. If the phone leaves full screen (e.g. the screen turns off), the next tap goes back to full screen.</p>
-      <label class="row-label">Screen rotation in full screen
-        <select id="orientSel">
-          <option value="landscape">Lock sideways (landscape)</option>
-          <option value="portrait">Lock upright (portrait)</option>
-          <option value="any">Don't lock (follow the phone)</option>
-        </select>
-      </label>
-      <label class="row-label">Sideways layout: outcome buttons on the
-        <select id="handSel">
-          <option value="right">Right side (right thumb)</option>
-          <option value="left">Left side (left thumb)</option>
-        </select>
-      </label>
-
-      <h2>Keeping the screen on</h2>
-      <p class="fine" id="wakeHelp"></p>
-
-      <h2>Entry log</h2>
-      <button class="btn wide-btn" id="openLogBtn">Open entry log ›</button>
-      <p class="fine">See, fix or delete any pair you've logged in this test.</p>
-
-      <h2>Rotation</h2>
-      <label class="row-label">Auto-advance order
-        <select id="advOrder">
-          <option value="station">Stay at distance: all discs → next round → next distance</option>
-          <option value="walk">Walk distances: all discs → next distance → next round</option>
-        </select>
-      </label>
-      <p class="fine">Every round at every station starts with a randomly chosen disc. At each distance, each disc leads off once before any disc leads twice. The order then follows your disc list from that disc.</p>
-      <button class="btn" id="reshuffleBtn">Reshuffle starting discs</button>
-
-      <h2>Automatic backup (off the phone)</h2>
-      <div class="bk-box">
-        <div class="bk-status" id="bkStatus"></div>
-        <div id="bkConnected" hidden>
-          <label class="switch"><input type="checkbox" id="bkOn"><span>Back up automatically</span></label>
-          <div class="btn-grid">
-            <button class="btn" id="bkNow" type="button">Back up now</button>
-            <button class="btn" id="bkRestore" type="button">Restore from backup</button>
-          </div>
-          <p class="fine">Backs up a couple of minutes after you log putts, straight away when a test finishes or you leave the app, and catches up when you get signal again. Every backup is kept as a version in the repository's history on GitHub.</p>
+      <section class="set-card">
+        <h2 class="set-head"><span class="set-ico" aria-hidden="true">🥏</span>Discs in this test</h2>
+        <ul class="lineup" id="lineup"></ul>
+        <form class="add-disc" id="addDiscForm" autocomplete="off">
+          <input type="text" id="addName" maxlength="40" placeholder="Disc name" required>
+          <input type="text" id="addShort" maxlength="10" placeholder="Label (optional)">
+          <button class="btn primary" type="submit">Add disc</button>
+        </form>
+        <p class="fine" id="lineupNote"></p>
+      </section>
+      <section class="set-card">
+        <h2 class="set-head"><span class="set-ico" aria-hidden="true">⏱</span>Test length</h2>
+        <div class="rounds-seg big" role="radiogroup" aria-label="Test length">
+          <button role="radio" data-rounds="2" aria-checked="false">2 Rounds<small class="rounds-count" data-for="2"></small></button>
+          <button role="radio" data-rounds="3" aria-checked="false">3 Rounds<small class="rounds-count" data-for="3"></small></button>
+          <button role="radio" data-rounds="5" aria-checked="true">5 Rounds<small class="rounds-count" data-for="5"></small></button>
         </div>
-        <details class="bk-setup" id="bkSetup">
-          <summary>Set up or change (about 5 minutes, once)</summary>
-          <p class="fine">Your data is copied to a <b>private GitHub repository</b> that only you can see. It's free. You need a GitHub account.</p>
-          <ol class="bk-steps">
-            <li>On GitHub, create a new <b>private</b> repository, e.g. <code>putter-data</code>: <a href="https://github.com/new?name=putter-data&amp;visibility=private" target="_blank" rel="noopener">github.com/new</a></li>
-            <li>Create an access token: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>
-              <ul>
-                <li>Name: <i>Putter Test backup</i>. Expiration: as long as allowed.</li>
-                <li>Repository access: <b>Only select repositories</b> → your new repository.</li>
-                <li>Permissions → Repository permissions → <b>Contents: Read and write</b>.</li>
-                <li>Tap <b>Generate token</b> and copy it.</li>
-              </ul>
-            </li>
-            <li>Fill in both boxes below and tap <b>Connect</b>.</li>
-          </ol>
-          <label class="row-label">Repository (owner/name)
-            <input type="text" id="bkRepo" placeholder="yourname/putter-data" autocomplete="off" autocapitalize="off" spellcheck="false">
-          </label>
-          <label class="row-label">Access token
-            <input type="password" id="bkToken" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" spellcheck="false">
-          </label>
-          <button class="btn primary wide" id="bkConnect" type="button">Connect</button>
-          <p class="fine">The token is stored only on this phone and is never put in backups or exports. It can only reach the one repository you picked. On a new phone, connect the same repository to get your data back.</p>
-          <button class="btn danger wide" id="bkForget" type="button">Disconnect this phone</button>
-        </details>
-      </div>
-
-      <h2>Export &amp; backup files</h2>
-      <div class="btn-grid">
-        <button class="btn" id="csvBtn">Export CSV</button>
-        <button class="btn" id="jsonBtn">Export JSON</button>
-        <button class="btn" id="importBtn">Import JSON</button>
-        <button class="btn" id="historyCsvBtn">Export history CSV</button>
-      </div>
-      <input type="file" id="importFile" accept="application/json,.json" hidden>
-
-      <h2>Reset</h2>
-      <div class="reset-box">
-        <button class="btn primary" id="newTestBtn">New test (keep history)</button>
-        <p class="fine">Saves this test to <b>Trends</b>, then clears the slots and feel notes for a fresh run. All-time stats and your disc list are kept.</p>
-        <button class="btn danger" id="eraseBtn">Erase everything</button>
-        <p class="fine">Deletes the current test <b>and</b> all saved history. Export a JSON backup first.</p>
-      </div>
+        <p class="fine">Rounds = how many times each disc is thrown from each distance. You can switch at any time; the choice carries over to new tests. Switching to fewer rounds deletes anything already logged in the rounds you drop (it asks first). Trends scale every test to 60 points, so tests of any length compare fairly; more rounds give more reliable results.</p>
+      </section>
+      <section class="set-card">
+        <h2 class="set-head"><span class="set-ico" aria-hidden="true">👆</span>Entering putts</h2>
+        <label class="switch"><input type="checkbox" id="autoAdv"><span>Auto-advance to the next disc after each pair</span></label>
+        <label class="row-label">Auto-advance order
+          <select id="advOrder">
+            <option value="station">Stay at distance: all discs → next round → next distance</option>
+            <option value="walk">Walk distances: all discs → next distance → next round</option>
+          </select>
+        </label>
+        <button class="btn wide" id="openLogBtn">Open entry log ›</button>
+        <p class="fine">The log lets you see, fix or delete any pair you've logged in this test.</p>
+      </section>
+      <section class="set-card">
+        <h2 class="set-head"><span class="set-ico" aria-hidden="true">🎲</span>Starting discs</h2>
+        <p class="fine">Every round at every station starts with a randomly chosen disc. At each distance, each disc leads off once before any disc leads twice. The order then follows your disc list from that disc.</p>
+        <button class="btn wide" id="reshuffleBtn">Reshuffle starting discs</button>
+      </section>
+      <section class="set-card">
+        <h2 class="set-head"><span class="set-ico" aria-hidden="true">📱</span>Screen &amp; display</h2>
+        <label class="switch"><input type="checkbox" id="wakeLock"><span>Keep screen from timing out</span></label>
+        <div class="awake-status" id="wakeStatus"></div>
+        <p class="fine" id="wakeHelp"></p>
+        <div class="set-divider"></div>
+        <label class="switch"><input type="checkbox" id="autoMax"><span>Start maximized (full screen, no header or tabs)</span></label>
+        <p class="fine">Use ⤢ in the header to maximize and ⤡ in the corner to get the header and tabs back. If the phone leaves full screen (e.g. the screen turns off), the next tap goes back to full screen.</p>
+        <label class="row-label">Screen rotation in full screen
+          <select id="orientSel">
+            <option value="landscape">Lock sideways (landscape)</option>
+            <option value="portrait">Lock upright (portrait)</option>
+            <option value="any">Don't lock (follow the phone)</option>
+          </select>
+        </label>
+        <label class="row-label">Sideways layout: outcome buttons on the
+          <select id="handSel">
+            <option value="right">Right side (right thumb)</option>
+            <option value="left">Left side (left thumb)</option>
+          </select>
+        </label>
+      </section>
+      <section class="set-card">
+        <h2 class="set-head"><span class="set-ico" aria-hidden="true">☁️</span>Automatic backup (off the phone)</h2>
+        <div class="bk-box">
+          <div class="bk-status" id="bkStatus"></div>
+          <div id="bkConnected" hidden>
+            <label class="switch"><input type="checkbox" id="bkOn"><span>Back up automatically</span></label>
+            <div class="btn-grid">
+              <button class="btn" id="bkNow" type="button">Back up now</button>
+              <button class="btn" id="bkRestore" type="button">Restore from backup</button>
+            </div>
+            <p class="fine">Backs up a couple of minutes after you log putts, straight away when a test finishes or you leave the app, and catches up when you get signal again. Every backup is kept as a version in the repository's history on GitHub.</p>
+          </div>
+          <details class="bk-setup" id="bkSetup">
+            <summary>Set up or change (about 5 minutes, once)</summary>
+            <p class="fine">Your data is copied to a <b>private GitHub repository</b> that only you can see. It's free. You need a GitHub account.</p>
+            <ol class="bk-steps">
+              <li>On GitHub, create a new <b>private</b> repository, e.g. <code>putter-data</code>: <a href="https://github.com/new?name=putter-data&amp;visibility=private" target="_blank" rel="noopener">github.com/new</a></li>
+              <li>Create an access token: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>
+                <ul>
+                  <li>Name: <i>Putter Test backup</i>. Expiration: as long as allowed.</li>
+                  <li>Repository access: <b>Only select repositories</b> → your new repository.</li>
+                  <li>Permissions → Repository permissions → <b>Contents: Read and write</b>.</li>
+                  <li>Tap <b>Generate token</b> and copy it.</li>
+                </ul>
+              </li>
+              <li>Fill in both boxes below and tap <b>Connect</b>.</li>
+            </ol>
+            <label class="row-label">Repository (owner/name)
+              <input type="text" id="bkRepo" placeholder="yourname/putter-data" autocomplete="off" autocapitalize="off" spellcheck="false">
+            </label>
+            <label class="row-label">Access token
+              <input type="password" id="bkToken" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" spellcheck="false">
+            </label>
+            <button class="btn primary wide" id="bkConnect" type="button">Connect</button>
+            <p class="fine">The token is stored only on this phone and is never put in backups or exports. It can only reach the one repository you picked. On a new phone, connect the same repository to get your data back.</p>
+            <button class="btn danger wide" id="bkForget" type="button">Disconnect this phone</button>
+          </details>
+        </div>
+      </section>
+      <section class="set-card">
+        <h2 class="set-head"><span class="set-ico" aria-hidden="true">📤</span>Export &amp; import files</h2>
+        <div class="btn-grid">
+          <button class="btn" id="csvBtn">Export CSV</button>
+          <button class="btn" id="jsonBtn">Export JSON</button>
+          <button class="btn" id="importBtn">Import JSON</button>
+          <button class="btn" id="historyCsvBtn">Export history CSV</button>
+        </div>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+      </section>
+      <section class="set-card danger">
+        <h2 class="set-head"><span class="set-ico" aria-hidden="true">⚠️</span>Reset</h2>
+        <div class="reset-box">
+          <button class="btn primary" id="newTestBtn">New test (keep history)</button>
+          <p class="fine">Saves this test to <b>Trends</b>, then clears the slots and feel notes for a fresh run. All-time stats and your disc list are kept.</p>
+          <button class="btn danger" id="eraseBtn">Erase everything</button>
+          <p class="fine">Deletes the current test <b>and</b> all saved history. Export a JSON backup first.</p>
+        </div>
+      </section>
       <p class="fine" id="storageNote"></p>
       <p class="fine version-line">Putter Test <span id="appVersion"></span></p>
     </section>

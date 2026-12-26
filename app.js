@@ -5,7 +5,7 @@
    (default: 5 discs = 100 pairs). Data lives in localStorage.
    ========================================================= */
 
-const APP_VERSION = '1.9.1'; // keep in step with CACHE in sw.js
+const APP_VERSION = '1.10.0'; // keep in step with CACHE in sw.js
 const DEFAULT_MOLDS = [
   { name: 'JK Pro Aviar',        short: 'JK Aviar' },
   { name: 'KC Pro Aviar',        short: 'KC Aviar' },
@@ -1881,6 +1881,7 @@ function renderBackup(state) {
   else msg = `✓ Backed up ${bk.cfg.last ? ago(bk.cfg.last) : '—'} to <b>${esc(bk.cfg.repo)}</b>${bk.dirty ? ' · newer changes will follow shortly' : ''}`;
   el.innerHTML = msg;
   el.className = 'bk-status ' + cls;
+  if (typeof updateStorageNote === 'function' && ready !== bk.wasReady) { bk.wasReady = ready; updateStorageNote(); }
 }
 
 function setupBackup() {
@@ -1957,21 +1958,21 @@ function renderWakeStatus() {
   const msg = {
     off: '',
     api: '✓ On: the screen stays awake while the app is open.',
-    video: '⚠ Backup method only; your phone may still sleep. See Settings → Keeping the screen on.',
+    video: '⚠ Backup method only: your phone may still sleep (details below).',
     tap: 'Tap anywhere to switch it on.',
-    failed: '⚠ Not available here. See Settings → Keeping the screen on.',
+    failed: '⚠ Not available here (details below).',
   }[awake.method] || '';
   const help = $('wakeHelp');
   if (help) {
     help.innerHTML = ('wakeLock' in navigator && window.isSecureContext)
-      ? '✓ This page can use Chrome\'s keep-awake. With the checkbox on the Entry screen ticked, the screen stays on while the app is open (the timer turns green).'
+      ? '✓ This page can use Chrome\'s keep-awake. With the box above ticked, the screen stays on while the app is open (the timer turns green).'
       : '⚠ Chrome only allows its reliable keep-awake for an app opened from a secure web address, not a file opened from Downloads. ' +
         'Here the app falls back to a trick (a tiny silent video behind the timer), which some phones ignore.<br><br>' +
         '<b>Reliable fixes:</b> (1) open the app from a web address, e.g. free GitHub Pages hosting (see the README in the project zip), and add it to your home screen; ' +
         'or (2) raise your phone\'s <b>Settings → Display → Screen timeout</b> (e.g. 10 minutes) for the session.';
   }
   el.textContent = msg;
-  el.classList.toggle('bad', awake.method === 'failed' || awake.method === 'tap');
+  el.classList.toggle('bad', awake.method === 'failed' || awake.method === 'tap' || awake.method === 'video');
   $('sessionTimer').classList.toggle('awake', awake.method === 'api' || awake.method === 'video');
 }
 
@@ -2150,14 +2151,14 @@ async function updateStorageNote() {
     $('storageNote').textContent = 'This browser view cannot save data. Entries are kept only while this page stays open. Export JSON before closing, and Import JSON to continue.';
     return;
   }
-  let msg = 'Data is saved on this phone only (localStorage). ';
+  let msg = bkReady() ? 'Data is saved on this phone and backed up automatically (see Automatic backup). ' : 'Data is saved on this phone only (localStorage). ';
   try {
     if (navigator.storage && navigator.storage.persist) {
       const persisted = (await navigator.storage.persisted()) || (await navigator.storage.persist());
       msg += persisted ? 'Storage is marked persistent. ' : 'Storage may be cleared if the phone runs low on space. ';
     }
   } catch (_) { /* ignore */ }
-  msg += 'Export a JSON backup after each session.';
+  if (!bkReady()) msg += 'Turn on Automatic backup, or export a JSON backup after each session.';
   $('storageNote').textContent = msg;
 }
 
