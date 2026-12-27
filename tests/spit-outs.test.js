@@ -69,6 +69,22 @@ test('only calls a difference real when it is unlikely to be chance', async () =
   assert.match(shown(real, 'spitVerdict'), /Most: <b>JK Aviar<\/b>[\s\S]*A real difference/);
 });
 
+test('no verdict when putters were thrown from different distances', async () => {
+  // same rate at each distance (none at 20 ft, all at 35 ft), but only JK Aviar went to 35 ft much
+  const app = openApp();
+  for (let t = 0; t < 3; t++) {
+    for (const c of [1, 2, 3, 4, 5]) for (const m of [0, 1]) {
+      await app.select(m, m === 0 ? 35 : 20, c);
+      if (m === 0) await app.press('flagSpit');
+      await app.putt(0, 1);
+    }
+    await app.saveTest('partial');
+  }
+  assert.ok(spits(app).chance < 0.05);
+  assert.match(shown(app, 'spitVerdict'), /Not a fair comparison yet/);
+  assert.doesNotMatch(shown(app, 'spitVerdict'), /real difference/i);
+});
+
 test('tests saved before v1.14 count for putters and are left out by distance', async () => {
   const app = openApp();
   await fillWithSpits(app, (s) => s.m === 0 && s.c === 1);

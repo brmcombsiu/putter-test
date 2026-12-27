@@ -1203,11 +1203,18 @@ function spitChance(groups) {
   return 1 - normCdf((Math.cbrt(chi / k) - (1 - v)) / Math.sqrt(v)); // Wilson–Hilferty
 }
 
+// Were the discs thrown from each distance in about the same proportions? If not, one can
+// look worse just for being thrown from farther away, so its rate isn't a fair comparison.
+const sameDistanceMix = (discs) => DISTS.every((d) => {
+  const share = discs.map((q) => q.nByDist[d] / q.pairs);
+  return Math.max(...share) - Math.min(...share) <= 0.05 + 1e-9;
+});
+
 // Spit-outs per disc, distance and test. Counts per disc and per test include the extras
 // added on the Feel tab; those have no distance, so distances use tagged pairs only
 // (stored with each test from v1.14 on).
 function spitStats(sessions, ranked) {
-  const discs = ranked.map((r) => ({ ent: r.ent, pairs: r.pairs, spits: r.spits, missed: r.missed, rate: r.spits / r.pairs }))
+  const discs = ranked.map((r) => ({ ent: r.ent, pairs: r.pairs, spits: r.spits, missed: r.missed, rate: r.spits / r.pairs, nByDist: Object.fromEntries(DISTS.map((d) => [d, r.distPct[d].n])) }))
     .sort((a, b) => a.rate - b.rate || b.pairs - a.pairs || a.ent.i - b.ent.i);
   const enough = discs.filter((q) => q.pairs >= SURE_MIN_PAIRS);
   const withPairs = sessions.filter((h) => h.pairs && h.pairs.length);
@@ -1221,6 +1228,7 @@ function spitStats(sessions, ranked) {
     fewest: enough.length > 1 ? enough.filter((q) => q.rate === enough[0].rate) : [],
     most: enough.length > 1 ? enough.filter((q) => q.rate === enough[enough.length - 1].rate) : [],
     chance: spitChance(enough),
+    fair: !enough.length || sameDistanceMix(enough),
     skipped: sessions.length - withPairs.length,
   };
 }
@@ -1242,7 +1250,8 @@ function renderSpits(sessions, ranked, all) {
   else if (q.fewest[0].rate === q.most[0].rate) verdict = 'Your putters spit out equally often so far.';
   else {
     verdict = `Fewest: <b>${names(q.fewest)}</b> (${rate(q.fewest[0])}). Most: <b>${names(q.most)}</b> (${rate(q.most[0])}).<br>`;
-    if (q.chance === null) verdict += '<span class="sure-no">Too few spit-outs to tell yet:</span> the gap could easily be chance.';
+    if (!q.fair) verdict += '<span class="sure-no">Not a fair comparison yet:</span> some putters were thrown more from long range than others.';
+    else if (q.chance === null) verdict += '<span class="sure-no">Too few spit-outs to tell yet:</span> the gap could easily be chance.';
     else if (q.chance < 0.05) verdict += '<span class="sure-yes">A real difference:</span> gaps this big between your putters are unlikely to be chance.';
     else verdict += '<span class="sure-no">No real difference yet:</span> the gaps are small enough to be chance.';
   }
