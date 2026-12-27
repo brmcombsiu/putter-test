@@ -7,7 +7,7 @@ An offline tracker for an indoor putting test (two-disc pairs per station). Plai
 **Test grid:** your discs (2–8, default 5) × 4 distances (20/25/30/35 ft) × **2, 3 or 5 rounds**. With 5 discs that's **40, 60 or 100 pairs** (80, 120 or 200 putts).
 **Scoring:** 1st-putt make = 2, 2nd-putt make = 1, both = 3. Max per disc: 3 × rounds per distance (6 / 9 / 15) and 12 × rounds in total (24 / 36 / 60).
 
-**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.17.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
+**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.18.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
 
 Default discs: JK Pro Aviar · KC Pro Aviar · Gateway Wizard · Dynamic Discs Judge · Discraft Focus. Change them in **Settings**.
 
@@ -81,10 +81,11 @@ Ties are broken by 1st-putt makes, then the feel score (Feel tab), then fewer sp
   - *Clear pick* = at least 95% sure it beats every other one, *Likely your best* = at least 80%, *Close call* = below that, with the putters that could be just as good. *Early guess* = one of the putters compared has under 10 pairs.
   - In a close call it also says if a rival feels better to you (Feel tab).
 - "Include current test" adds the unsaved test in progress. It changes the pick and everything below it. It's off by default because the per-test charts scale a half-finished test up to 60, which can look misleading.
-- **Putter rankings:** score, 1st-putt % and wins for each disc. Tap one for the rest: all-time score (out of 60) with its likely range, wins, average rank, best/worst, last-3 average, consistency (± pts between tests and ± % between rounds, lower = steadier), average feel, trend (points gained or lost per test), all-time 1st-putt %, and points % and 1st-putt % at each distance.
+- **Putter rankings:** score, 1st-putt % and wins for each disc. Tap one for the rest: all-time score (out of 60) with its likely range, wins, average rank, best/worst, last-3 average, consistency (± pts between tests and ± % between rounds, lower = steadier), average feel, trend (points gained or lost per test), all-time 1st-putt %, spit-outs, and points % and 1st-putt % at each distance.
 - **Best at each distance:** the all-time leader at 20/25/30/35 ft, for points and for 1st putts.
 - **Compare putters:** *Is the leader really better?* (see [Statistics](#statistics-trends)), score over time per disc, how steady each disc is (average, typical range and best-to-worst), a disc × distance heat map, and finishing places (how often each disc came 1st, 2nd, 3rd, lower). Tap any chart for details.
   - **Score over time:** one line per disc. Switch the metric between score, your overall make %, 1st-putt % or points % at any single distance, and tap a test to see every disc's value.
+- **Spit-outs:** how often each putter spits out (per 100 pairs), by distance and test by test, what share of your misses were spit-outs, and whether the difference between putters is real (see [Statistics](#statistics-trends)).
 - **Your putting:**
   - **Your all-time totals (all discs):** % of every putt you've logged that went in, 1st/2nd-putt %, points %, by distance, number of tests, best test, latest test, and latest vs your earlier tests. The **"My overall make %"** option in the *Score over time* chart plots your overall % test by test, and each saved test lists "You 68% made".
   - **Your consistency:** test-to-test swing (how much your make % changes between tests), round-to-round swing (within a test), warm-up / fatigue (round 1 vs your last round), distance drop-off (make % lost per 5 ft), plus both-made %, missed-both %, comeback % and your longest streak. Round-by-round and pair stats are saved for tests from v1.7 on.
@@ -146,6 +147,7 @@ Ties are broken by 1st-putt makes, then the feel score (Feel tab), then fewer sp
 
 - **When do you putt best?** Your make % by time of day (morning, afternoon, evening, late night), by hour, and by day of the week. Each figure is **adjusted for distance**: a time when you happened to putt more from 35 ft isn't marked down for it. The verdict only calls a time "a clear difference" when the gap is too big to be chance *and* there are at least 40 putts from at least two different days, so one good evening can't crown "evenings". Faded boxes and bars are single-day or small samples.
 - **Is the leader really better?** For the top disc against each other disc: how sure you can be (%) that it truly putts better rather than just being luckier so far, and roughly how many more full tests would settle it. The Standings tab shows the same for the current test. Both need 10+ pairs for every disc that has been thrown, so Standings can't show it in a 2-round test (8 pairs per disc).
+- **Spit-outs** are counted per 100 pairs. They include tagged pairs and the extras added on the Feel tab, except by distance, where only tagged pairs from tests saved with v1.14 or later count. The verdict compares putters with 10+ pairs and only says "a real difference" when gaps that big would come up by chance less than 5% of the time. If partial tests left some putters thrown more from long range than others, it says the comparison isn't fair yet instead. They don't affect the league night pick.
 - **All-time scores** (out of 60) count every putt once, with each distance weighted equally, so a short partial test weighs less than a full one. Each score shows a *likely* range that narrows as you log more. Best, worst, last 3, wins, places, consistency between tests and the per-test trend only use tests that are at least half finished (or all tests, if none is). Trend needs 3+ tests.
 - **Your stats** include:
   - swings with a "luck alone" baseline (how much you'd vary even if your putting never changed)

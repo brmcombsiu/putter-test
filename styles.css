@@ -704,3 +704,7 @@ input[type="password"] { min-height: 44px; padding: 6px 8px; border-radius: 10px
 .trend-sec > summary small { display: block; color: var(--text-2); font-size: 13px; }
 .trend-sec > summary::after { content: '▾'; position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--text-2); }
 .trend-body { padding: 4px 10px 12px; }
+
+/* ---------- v1.18: spit-out stats ---------- */
+#spitCharts[hidden] { display: none; }
+.spit-totals { margin-top: 8px; }
