@@ -107,3 +107,21 @@ test('a saved test leaves paused time out of how long it took', async () => {
   assert.equal(app.state.pausedAt, null);
   assert.deepEqual(app.state.pauses, []);
 });
+
+test('pauses from another phone in the same test are merged and never counted twice', async () => {
+  const app = openApp();
+  await app.log(0, 20, 1, 1, 1);
+  const other = app.reopen(); // same test on a second phone
+  await app.press('sessionTimer');
+  await app.log(1, 20, 1, 1, 1, 5 * MIN);
+  await app.tick(MIN);
+  app.call('mergeRemote', { ...app.state, phone: 'other' }); // its own pause again: nothing changes
+  assert.equal(app.state.pauses.length, 1);
+  assert.equal(shown(app), '1:00');
+
+  other.call('mergeRemote', { ...app.state, phone: 'first' });
+  assert.deepEqual(other.state.pauses, app.state.pauses);
+  const [[from, to]] = app.state.pauses;
+  other.call('mergeRemote', { ...app.state, phone: 'first', pauses: [[from + MIN, to]] }); // overlaps
+  assert.equal(other.call('pausedMs', from, to), 5 * MIN);
+});

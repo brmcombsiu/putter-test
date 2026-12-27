@@ -1900,7 +1900,12 @@ function firstScoreTs() {
 // total stays right when the first or last score is deleted, undone or replaced.
 function pausedMs(from, to) {
   const all = S.pausedAt ? [...S.pauses, [S.pausedAt, Infinity]] : S.pauses;
-  return all.reduce((sum, [a, b]) => sum + Math.max(0, Math.min(b, to) - Math.max(a, from)), 0);
+  let sum = 0, at = from; // pauses merged from another phone can overlap: count each moment once
+  for (const [a, b] of [...all].sort((x, y) => x[0] - y[0])) {
+    const start = Math.max(a, at), end = Math.min(b, to);
+    if (end > start) { sum += end - start; at = end; }
+  }
+  return sum;
 }
 const clockTime = (from, to) => to - from - pausedMs(from, to);
 const testTime = (h) => h.end - h.start - (h.paused || 0); // for a saved test
@@ -2393,6 +2398,7 @@ function mergeRemote(data) {
       else { mine.spit = mine.spit || e.spit; mine.note = mine.note || e.note; }
     }
     if (sameDiscs) {
+      for (const [a, b] of theirs.pauses) if (!S.pauses.some((p) => p[0] === a && p[1] === b)) S.pauses.push([a, b]);
       theirs.feel.forEach((f, i) => {
         for (const k of Object.keys(f)) {
           const v = S.feel[i][k];
