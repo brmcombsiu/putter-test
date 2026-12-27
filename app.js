@@ -5,7 +5,7 @@
    (default: 5 discs = 100 pairs). Data lives in localStorage.
    ========================================================= */
 
-const APP_VERSION = '1.17.0'; // keep in step with CACHE in sw.js
+const APP_VERSION = '1.18.0'; // keep in step with CACHE in sw.js
 const DEFAULT_MOLDS = [
   { name: 'JK Pro Aviar',        short: 'JK Aviar' },
   { name: 'KC Pro Aviar',        short: 'KC Aviar' },
@@ -922,6 +922,8 @@ function allTimeStats(sessions, ents) {
       worst: scores.length ? Math.min(...scores) : null,
       last3: last3.length ? mean(last3) : null,
       firstPct: n ? sum('first') / n : null,
+      spits: sum('spits'),
+      missed: n * 2 - sum('first') - sum('second'),
       feel: mean(feels),
       roundSd: mean(roundSds),
       places,
@@ -1186,6 +1188,105 @@ function leaguePickHtml(ranked) {
     ${notes.map((t) => `<p class="fine">${t}</p>`).join('')}`;
 }
 
+/* ---------------- spit-outs ---------------- */
+
+const SPIT_COLOR = '#9887ef'; // same purple as the Spit-out button
+const per100 = (spits, pairs) => (pairs ? ((spits / pairs) * 100).toFixed(1) : '–');
+
+// Chance of differences this big if every group really had the same spit-out rate
+// (chi-square test on the counts). null = too few spit-outs to say anything.
+function spitChance(groups) {
+  const N = groups.reduce((a, g) => a + g.pairs, 0), X = groups.reduce((a, g) => a + g.spits, 0);
+  if (groups.length < 2 || !X || groups.some((g) => (X * g.pairs) / N < 3)) return null;
+  const chi = groups.reduce((a, g) => { const e = (X * g.pairs) / N; return a + (g.spits - e) ** 2 / e; }, 0);
+  const k = groups.length - 1, v = 2 / (9 * k);
+  return 1 - normCdf((Math.cbrt(chi / k) - (1 - v)) / Math.sqrt(v)); // Wilson–Hilferty
+}
+
+// Spit-outs per disc, distance and test. Counts per disc and per test include the extras
+// added on the Feel tab; those have no distance, so distances use tagged pairs only
+// (stored with each test from v1.14 on).
+function spitStats(sessions, ranked) {
+  const discs = ranked.map((r) => ({ ent: r.ent, pairs: r.pairs, spits: r.spits, missed: r.missed, rate: r.spits / r.pairs }))
+    .sort((a, b) => a.rate - b.rate || b.pairs - a.pairs || a.ent.i - b.ent.i);
+  const enough = discs.filter((q) => q.pairs >= SURE_MIN_PAIRS);
+  const withPairs = sessions.filter((h) => h.pairs && h.pairs.length);
+  const dists = DISTS.map((d, di) => {
+    const list = withPairs.flatMap((h) => h.pairs.filter((q) => q[2] === di));
+    return { d, pairs: list.length, spits: list.filter((q) => q[4] & 4).length };
+  });
+  const tests = sessions.map((h) => ({ h, pairs: h.n, spits: h.molds.reduce((a, r) => a + r.spits, 0) }));
+  return {
+    discs, dists, tests,
+    fewest: enough.length > 1 ? enough.filter((q) => q.rate === enough[0].rate) : [],
+    most: enough.length > 1 ? enough.filter((q) => q.rate === enough[enough.length - 1].rate) : [],
+    chance: spitChance(enough),
+    skipped: sessions.length - withPairs.length,
+  };
+}
+
+function renderSpits(sessions, ranked, all) {
+  const q = spitStats(sessions, ranked);
+  $('spitCharts').hidden = !all.spits;
+  if (!all.spits) {
+    $('spitVerdict').innerHTML = all.n
+      ? 'No spit-outs logged yet. On the <b>Entry</b> screen, tap <b>Spit-out</b> before the outcome when a putt hits the chains or basket and comes back out.'
+      : 'Nothing logged yet.';
+    ['spitTotals', 'chartSpitDiscs', 'spitDists', 'chartSpitTests', 'spitNote'].forEach((id) => { $(id).innerHTML = ''; });
+    return;
+  }
+  const names = (list) => list.map((x) => esc(x.ent.short)).join(', ');
+  const rate = (x) => `${per100(x.spits, x.pairs)} per 100 pairs`;
+  let verdict;
+  if (!q.fewest.length) verdict = `Comparing putters needs at least ${SURE_MIN_PAIRS} pairs with two of them.`;
+  else if (q.fewest[0].rate === q.most[0].rate) verdict = 'Your putters spit out equally often so far.';
+  else {
+    verdict = `Fewest: <b>${names(q.fewest)}</b> (${rate(q.fewest[0])}). Most: <b>${names(q.most)}</b> (${rate(q.most[0])}).<br>`;
+    if (q.chance === null) verdict += '<span class="sure-no">Too few spit-outs to tell yet:</span> the gap could easily be chance.';
+    else if (q.chance < 0.05) verdict += '<span class="sure-yes">A real difference:</span> gaps this big between your putters are unlikely to be chance.';
+    else verdict += '<span class="sure-no">No real difference yet:</span> the gaps are small enough to be chance.';
+  }
+  $('spitVerdict').innerHTML = verdict;
+
+  const missed = all.putts - all.made;
+  $('spitTotals').innerHTML = stat('Spit-outs', all.spits, `in ${all.n} pairs`) +
+    stat('Per 100 pairs', per100(all.spits, all.n), 'all putters') +
+    stat('Share of misses', missed ? Math.min(100, Math.round((all.spits / missed) * 100)) + '%' : '–', `${all.spits} of ${missed} missed putts`);
+  $('chartSpitDiscs').innerHTML = spitDiscChart(q.discs);
+  $('spitDists').innerHTML = q.dists.map((x) => (x.pairs
+    ? `<div class="split tod${x.pairs < SURE_MIN_PAIRS ? ' thin' : ''}"><span>${x.d} ft</span>${per100(x.spits, x.pairs)}<span>${x.spits} in ${x.pairs} pairs</span></div>`
+    : `<div class="split tod empty"><span>${x.d} ft</span>–<span>no pairs</span></div>`)).join('');
+
+  const vals = q.tests.map((t) => (t.pairs ? (t.spits / t.pairs) * 100 : null));
+  const step = [1, 2, 5, 10, 20, 25, 50].find((s) => s * 4 >= Math.max(...vals)) || Math.ceil(Math.max(...vals) / 4);
+  $('chartSpitTests').innerHTML = lineChart({
+    labels: sessions.map(testLabel), series: [{ label: 'Per 100 pairs', color: SPIT_COLOR, vals }],
+    yMax: step * 4, ticks: [0, 1, 2, 3, 4].map((i) => i * step),
+    fmt: (v, axis) => (axis ? String(v) : v.toFixed(1)),
+    tipHead: (i) => `${testTip(sessions[i])}<br>${q.tests[i].spits} in ${q.tests[i].pairs} pairs`,
+  });
+  $('spitNote').innerHTML = `Counts the pairs you tagged <b>Spit-out</b>, plus any extras you added on the Feel tab, so it's only as complete as your tagging. Extras have no distance, so the distance boxes leave them out.${
+    q.skipped ? ` The distance boxes also leave out ${q.skipped} test${q.skipped === 1 ? '' : 's'} saved before v1.14, which didn't keep each pair.` : ''} Tagging a spit-out doesn't change a putter's score; it only breaks ties within a test.`;
+}
+
+// One bar per disc, fewest spit-outs first.
+function spitDiscChart(discs) {
+  const W = 360, L = 66, R = 92, row = 30, bar = 18, T = 4;
+  const H = T * 2 + discs.length * row;
+  const top = Math.max(...discs.map((q) => q.rate));
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  discs.forEach((q, i) => {
+    const y = T + i * row + (row - bar) / 2, w = (q.rate / top) * (W - L - R);
+    svg += `<text x="${L - 6}" y="${y + bar / 2 + 4}" text-anchor="end">${esc(q.ent.short)}</text>`;
+    svg += `<line class="grid" x1="${L}" x2="${L}" y1="${T + i * row}" y2="${T + (i + 1) * row}"/>`;
+    if (w) svg += `<rect x="${L}" y="${y}" width="${w.toFixed(1)}" height="${bar}" rx="4" fill="${q.ent.color}"${q.pairs < SURE_MIN_PAIRS ? ' opacity="0.5"' : ''}/>`;
+    svg += `<text x="${(L + w + 6).toFixed(1)}" y="${y + bar / 2 + 4}">${per100(q.spits, q.pairs)}<tspan class="muted"> (${q.spits} in ${q.pairs})</tspan></text>`;
+    const tip = `<b>${esc(q.ent.name)}</b><br>${q.spits} spit-out${q.spits === 1 ? '' : 's'} in ${q.pairs} pairs<br>${q.missed ? `${Math.min(100, Math.round((q.spits / q.missed) * 100))}% of its ${q.missed} missed putts` : 'No missed putts'}`;
+    svg += `<rect class="hit" x="0" y="${T + i * row}" width="${W}" height="${row}" data-tip="${esc(tip)}"/>`;
+  });
+  return svg + '</svg>';
+}
+
 function renderTrends() {
   const sessions = trendSessions();
   $('incCurrent').checked = S.settings.includeCurrent;
@@ -1284,11 +1385,13 @@ function renderTrends() {
       <div class="card-meta wide">Score ${range}${r.missing ? ` · <i>no putts at ${r.missing} distance${r.missing === 1 ? '' : 's'} yet</i>` : ''}</div>
       <div class="card-meta wide">Best ${f1(r.best)} · Worst ${f1(r.worst)} · Last 3 ${f1(r.last3)}${trend}</div>
       <div class="card-meta wide">Consistency: ${r.sd === null ? 'needs 2+ tests' : `±${f1(r.sd)} pts between tests`}${r.roundSd !== null ? ` · ±${Math.round(r.roundSd * 100)}% between rounds` : ''}${r.feel ? ` · Feel ${r.feel.toFixed(1)}/5` : ''}</div>
+      <div class="card-meta wide">Spit-outs ${r.spits}${r.spits ? ` · ${per100(r.spits, r.pairs)} per 100 pairs` : ''}</div>
       <div class="card-splits">${DISTS.map((d) => `<div class="split"><span>${d} ft</span>${p0(r.distPct[d].pts)}<span>1st ${p0(r.distPct[d].first)}</span></div>`).join('')}</div>
     </details>`;
   }).join('');
 
   $('rankSure').innerHTML = rankSureHtml(ranked.map((r) => ({ name: r.ent.short, color: r.ent.color, score: r.avg, se: r.se, pairs: r.pairs })));
+  renderSpits(sessions, ranked, all);
   renderWhen(sessions);
 
   $('bestByDist').innerHTML = ranked.length ? DISTS.map((d) => {
