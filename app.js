@@ -5,7 +5,7 @@
    (default: 5 discs = 100 pairs). Data lives in localStorage.
    ========================================================= */
 
-const APP_VERSION = '1.19.0'; // keep in step with CACHE in sw.js
+const APP_VERSION = '1.20.0'; // keep in step with CACHE in sw.js
 const DEFAULT_MOLDS = [
   { name: 'JK Pro Aviar',        short: 'JK Aviar' },
   { name: 'KC Pro Aviar',        short: 'KC Aviar' },
@@ -154,6 +154,8 @@ function defaultState(history = [], settings = null, molds = DEFAULT_MOLDS) {
     settings: settings || { autoAdvance: true, order: 'walk', defaultsV: 2, keepAwake: true, seenVersion: '', includeCurrent: false, autoMax: true, rounds: FULL_ROUNDS, orient: 'landscape', hand: 'right' },
     sel: { m: starts[DISTS[0]][0], d: DISTS[0], c: 1 },
     finishedAt: null, // time of the last putt once every slot is filled (stops the timer)
+    pausedAt: null,   // when the clock was paused, while it is paused
+    pauses: [],       // finished pauses of this test: [from, to]
     undo: [],
     history,
   };
@@ -200,6 +202,7 @@ function cleanSession(h) {
     label: String(h.label || '').slice(0, 60),
     start: num(h.start, Date.now()),
     end: num(h.end, num(h.start, Date.now())),
+    ...(num(h.paused) > 0 ? { paused: num(h.paused) } : {}), // ms the clock was paused between start and end
     n: num(h.n),
     rounds: num(h.rounds, FULL_ROUNDS),
     slots: num(h.slots, Math.max(molds.length * DISTS.length * num(h.rounds, FULL_ROUNDS), num(h.n))),
@@ -285,6 +288,10 @@ function normalize(raw, keepUndo) {
   }
   if (out.sel.c > out.settings.rounds) out.sel.c = 1;
   if (raw.finishedAt) out.finishedAt = num(raw.finishedAt) || null;
+  if (raw.pausedAt) out.pausedAt = num(raw.pausedAt) || null;
+  if (Array.isArray(raw.pauses)) {
+    out.pauses = raw.pauses.filter(Array.isArray).map(([a, b]) => [num(a), num(b)]).filter(([a, b]) => a > 0 && b > a);
+  }
   if (keepUndo && Array.isArray(raw.undo) && raw.version === 3) out.undo = raw.undo.slice(-UNDO_LIMIT);
   return out;
 }
@@ -321,6 +328,7 @@ function syncFinished() {
   } else {
     S.finishedAt = null;
   }
+  if (S.finishedAt || !list.length) endPause(); // no running clock left to pause
 }
 
 let justFinished = false;
@@ -491,6 +499,7 @@ function logOutcome(p1, p2) {
   const entry = { m, d, c, p1, p2, spit, clean: false, note, ts: Date.now() };
   const p = pairPts(entry);
   const label = `${S.molds[m].short} ${d}ft R${c} ${OUTCOME_LABEL[p]}`;
+  endPause(entry.ts); // the next score restarts a paused clock
   commit([{ key, next: entry }], label);
 
   draft.spitKey = null; draft.note = ''; draft.noteOpen = false;
@@ -608,7 +617,7 @@ function renderStandings() {
   const start = firstScoreTs();
   const last = Math.max(0, ...Object.values(S.entries).map((e) => e.ts));
   const n = Object.keys(S.entries).length;
-  const time = start ? stat(S.finishedAt ? 'Time (finished)' : 'Time', fmtDuration((S.finishedAt || Date.now()) - start), n > 1 ? `${Math.round((last - start) / 1000 / (n - 1))} s per pair` : '') : '';
+  const time = start ? stat(S.finishedAt ? 'Time (finished)' : S.pausedAt ? 'Time (paused)' : 'Time', fmtDuration(clockTime(start, S.finishedAt || Date.now())), n > 1 ? `${Math.round(clockTime(start, last) / 1000 / (n - 1))} s per pair` : '') : '';
   $('myTotals').innerHTML = totalsCard(overallFrom(stats), entryExtras(), time);
 
   $('leaderboard').innerHTML = ranked.map((s) => `
@@ -730,11 +739,15 @@ const fmtShort = (ts) => new Date(ts).toLocaleDateString([], { month: 'numeric',
 function summarizeCurrent(label) {
   const { stats } = computeStats();
   const ts = Object.values(S.entries).map((e) => e.ts);
+  const start = ts.length ? Math.min(...ts) : Date.now();
+  const end = S.finishedAt || (ts.length ? Math.max(...ts) : Date.now());
+  const paused = pausedMs(start, end);
   return {
     id: S.testId,
     label,
-    start: ts.length ? Math.min(...ts) : Date.now(),
-    end: S.finishedAt || (ts.length ? Math.max(...ts) : Date.now()),
+    start,
+    end,
+    ...(paused ? { paused } : {}),
     n: ts.length,
     rounds: rounds(),
     slots: totalSlots(),
@@ -750,7 +763,7 @@ function summarizeCurrent(label) {
       byRound: { ...st.byRound }, nByRound: { ...st.nByRound }, madeByRound: { ...st.madeByRound },
     })),
     x: entryExtras(),
-    pairs: packPairs(ts.length ? Math.min(...ts) : Date.now()),
+    pairs: packPairs(start),
   };
 }
 
@@ -1472,7 +1485,7 @@ function renderTrends() {
     return `<li><details class="session">
       <summary>
         <span class="log-main">${esc(h.label || fmtDate(h.start))}</span>
-        <span class="log-sub">${fmtDate(h.start)} · ${h.n}/${h.slots}${h.n < h.slots ? ' (partial)' : ''} · You ${(() => { const o = overallFrom(h.molds); return pct(o.made, o.putts); })()} made · Winner ${w ? sn(w) + ' ' + w.total + '/' + (DISTS.length * h.rounds * 3) : '–'}${h.rounds !== FULL_ROUNDS ? ` · ${h.rounds} rounds` : ''}${h.end > h.start ? ' · ' + fmtDuration(h.end - h.start) : ''}</span>
+        <span class="log-sub">${fmtDate(h.start)} · ${h.n}/${h.slots}${h.n < h.slots ? ' (partial)' : ''} · You ${(() => { const o = overallFrom(h.molds); return pct(o.made, o.putts); })()} made · Winner ${w ? sn(w) + ' ' + w.total + '/' + (DISTS.length * h.rounds * 3) : '–'}${h.rounds !== FULL_ROUNDS ? ` · ${h.rounds} rounds` : ''}${h.end > h.start ? ' · ' + fmtDuration(testTime(h)) : ''}</span>
       </summary>
       <table class="stand-table">
         <thead><tr><th>Disc</th>${DISTS.map((d) => `<th>${d}</th>`).join('')}<th>Total</th><th>1st</th><th>Feel</th></tr></thead>
@@ -1883,13 +1896,45 @@ function firstScoreTs() {
   return t === Infinity ? null : t;
 }
 
+// Milliseconds the clock was paused between two moments. Pauses are kept as real times, so the
+// total stays right when the first or last score is deleted, undone or replaced.
+function pausedMs(from, to) {
+  const all = S.pausedAt ? [...S.pauses, [S.pausedAt, Infinity]] : S.pauses;
+  return all.reduce((sum, [a, b]) => sum + Math.max(0, Math.min(b, to) - Math.max(a, from)), 0);
+}
+const clockTime = (from, to) => to - from - pausedMs(from, to);
+const testTime = (h) => h.end - h.start - (h.paused || 0); // for a saved test
+
+function endPause(now = Date.now()) {
+  if (!S.pausedAt) return;
+  if (now > S.pausedAt) S.pauses.push([S.pausedAt, now]);
+  S.pausedAt = null;
+}
+
+// Tap the clock: pause it, or start it again.
+function togglePause() {
+  if (!firstScoreTs()) { toast('The clock starts with your first score'); return; }
+  if (S.finishedAt) { toast('Test finished: the clock has stopped'); return; }
+  if (S.pausedAt) endPause();
+  else S.pausedAt = Date.now();
+  save();
+  buzz(15);
+  toast(S.pausedAt ? 'Clock paused. Your next score restarts it' : 'Clock running');
+  tickTimer();
+  if (currentView === 'standings') renderStandings();
+}
+
 function tickTimer() {
   const start = firstScoreTs();
   const el = $('timerText');
   const done = !!(start && S.finishedAt);
-  el.textContent = start ? (done ? '🏁 ' : '') + fmtDuration((S.finishedAt || Date.now()) - start) : '0:00';
+  const paused = !!(start && S.pausedAt);
+  el.textContent = start ? (done ? '🏁 ' : '') + fmtDuration(clockTime(start, S.finishedAt || Date.now())) : '0:00';
   $('sessionTimer').classList.toggle('idle', !start);
   $('sessionTimer').classList.toggle('done', done);
+  $('sessionTimer').classList.toggle('paused', paused);
+  $('sessionTimer').classList.toggle('long', !!start && clockTime(start, S.finishedAt || Date.now()) >= 3600000); // h:mm:ss
+  $('sessionTimer').setAttribute('aria-label', paused ? 'Clock paused. Tap to restart it' : 'Session clock. Tap to pause it');
 }
 
 /* ---------------- settings: disc list ---------------- */
@@ -2963,6 +3008,7 @@ function init() {
   $('noteInput').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') ev.target.blur(); });
 
   $('undoBtn').addEventListener('click', undo);
+  $('sessionTimer').addEventListener('click', togglePause);
   $('autoAdv').addEventListener('change', (ev) => { S.settings.autoAdvance = ev.target.checked; save(); });
 
   $('wakeLock').addEventListener('change', (ev) => { S.settings.keepAwake = ev.target.checked; save(); applyWakeLock(); });

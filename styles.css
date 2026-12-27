@@ -306,11 +306,11 @@ dialog h3 { margin: 0 0 6px; }
 .topbar-right { display: flex; align-items: center; gap: 8px; }
 .session-timer {
   position: fixed; z-index: 8; top: calc(env(safe-area-inset-top) + 9px); left: 6px;
-  min-width: 52px; height: 24px; padding: 0 7px; border-radius: 999px; overflow: hidden;
+  min-width: 52px; height: 24px; padding: 0 7px; border-radius: 999px; color: var(--text); cursor: pointer;
   display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--line);
   font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
 }
-.session-timer video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.session-timer video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .session-timer video[hidden] { display: none; }
 .session-timer span { position: relative; }
 .session-timer.idle { color: var(--text-2); }
@@ -394,9 +394,23 @@ body.maximized .entry-stats { padding-left: 64px; }
 .rounds-seg.big button small { font-size: 12px; }
 
 /* ---------- v6: finished timer, controls, sideways (landscape) layout ---------- */
-.session-timer { pointer-events: none; }
+/* the pill is small: take taps a little outside it too */
+.session-timer::after { content: ''; position: absolute; inset: -10px -5px -8px; }
 .session-timer.done { border-color: var(--warn); color: var(--warn); }
 .session-timer.done.awake { color: #fff; }
+/* paused: solid amber with a pause sign, so it can't be mistaken for the running (grey or green) clock */
+.session-timer.paused, .session-timer.paused.awake { background: var(--warn); border-color: var(--warn); color: #1a1200; }
+.session-timer.paused video { opacity: 0; }
+.session-timer.paused span { animation: clock-paused 1.6s ease-in-out infinite; }
+.session-timer.paused span::before {
+  content: ''; display: inline-block; width: 8px; height: 10px; margin-right: 5px;
+  border: solid currentColor; border-width: 0 3px; box-sizing: border-box;
+}
+@keyframes clock-paused { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .session-timer.paused span { animation: none; } }
+.session-timer.long { font-size: 11px; padding: 0 5px; }
+/* the pause sign makes the pill wider: move what's next to it */
+.topbar:has(~ .session-timer.paused) .title { padding-left: 84px; }
 .toggle-row { display: flex; flex-wrap: wrap; column-gap: 18px; }
 .awake-status { margin: -4px 0 0 2px; }
 .entry-controls { margin-top: 4px; }
@@ -459,6 +473,9 @@ body.maximized .entry-stats { padding-left: 64px; }
   body.maximized.hand-left .session-timer { left: auto; right: 54px; }
   body.maximized.hand-left .restore-btn { left: auto; right: 6px; }
   body.maximized.hand-left .entry-stats { padding-left: 0; padding-right: 112px; }
+  body.maximized:not(.hand-left) .session-timer.paused ~ .restore-btn { left: 80px; }
+  body.maximized:not(.hand-left) .session-timer.paused ~ main .entry-stats { padding-left: 128px; }
+  body.maximized.hand-left .session-timer.paused ~ main .entry-stats { padding-right: 128px; }
 
   /* messages pop up over the selector side, not over the outcome buttons */
   body .toast, body.maximized .toast { left: 25%; max-width: 46vw; bottom: auto; top: calc(env(safe-area-inset-top) + 40px); }

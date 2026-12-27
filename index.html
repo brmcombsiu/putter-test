@@ -21,13 +21,13 @@
       <button class="icon-top" id="maxBtn" aria-label="Maximize (hide header and tabs)" title="Maximize">⤢</button>
     </div>
   </header>
-  <!-- Session timer (counts up from the first score of this test). The tiny looping
+  <!-- Session timer (counts up from the first score of this test; tap to pause). The tiny looping
        video behind it is the backup keep-awake method; it turns the timer green while
        it plays. Fixed-position so it stays on screen (and keeps playing) when maximized. -->
-  <div class="session-timer idle" id="sessionTimer" title="Time since your first score in this test">
+  <button type="button" class="session-timer idle" id="sessionTimer" title="Time since your first score in this test. Tap to pause">
     <video id="awakeVideo" muted playsinline loop hidden></video>
     <span id="timerText">0:00</span>
-  </div>
+  </button>
   <button class="restore-btn" id="restoreBtn" aria-label="Exit full screen (show header and tabs)" title="Exit full screen">⤡</button>
 
   <main>
@@ -422,7 +422,7 @@
         <li><b>Settings → Discs:</b> enter the putters you're comparing (2–8). You need two copies of each.</li>
         <li><b>Entry:</b> pick <b>2, 3 or 5 Rounds</b>, then stand at the distance shown and throw the disc it highlights.</li>
         <li>Tap <b>Both</b>, <b>1st Only</b>, <b>2nd Only</b> or <b>Miss Both</b>. It moves to the next disc by itself. Mis-tapped? <b>Undo</b>.</li>
-        <li>Turn the phone sideways for big buttons. The timer stops on your last putt.</li>
+        <li>Turn the phone sideways for big buttons. Tap the timer to pause it; your next score restarts it. It stops on your last putt.</li>
         <li>Afterwards, rate how each disc felt on the <b>Feel</b> tab.</li>
         <li>When you finish, tap <b>🏁 Save to Trends &amp; start new</b> on the Entry screen. Any time: <b>Settings → This test</b> (save, or start over without saving).</li>
       </ol>

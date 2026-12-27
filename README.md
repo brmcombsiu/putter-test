@@ -7,7 +7,7 @@ An offline tracker for an indoor putting test (two-disc pairs per station). Plai
 **Test grid:** your discs (2–8, default 5) × 4 distances (20/25/30/35 ft) × **2, 3 or 5 rounds**. With 5 discs that's **40, 60 or 100 pairs** (80, 120 or 200 putts).
 **Scoring:** 1st-putt make = 2, 2nd-putt make = 1, both = 3. Max per disc: 3 × rounds per distance (6 / 9 / 15) and 12 × rounds in total (24 / 36 / 60).
 
-**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.19.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
+**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.20.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
 
 Default discs: JK Pro Aviar · KC Pro Aviar · Gateway Wizard · Dynamic Discs Judge · Discraft Focus. Change them in **Settings**.
 
@@ -37,6 +37,7 @@ build-single.py        bundles everything into dist/putter-test.html
 - With the header and tabs showing, the sideways screen is too short to fit everything, so it scrolls a little.
 
 **Session timer:** counts up the minutes and seconds since your first score in the current test. It **stops on the last putt** (shown as 🏁 with your finish time) and starts again if you undo or delete a pair. A new test starts again at 0:00. It turns green while **Keep screen from timing out** is running. Standings shows the time and the average seconds per pair, and each saved test lists how long it took.
+- **Tap the timer to pause it.** It turns solid amber with a pause sign and stops counting. It starts again when you log your next score, or when you tap it again. Paused time is left out of the test's time and the average per pair, and a pause survives closing the app.
 
 **Test length (2 / 3 / 5 Rounds):** the buttons are next to Undo on the Entry screen and in **Settings → Test length**; each shows how many pairs that is.
 - Rounds = how many times each disc is thrown from each distance. More rounds = more reliable, fewer = faster.
