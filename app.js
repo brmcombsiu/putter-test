@@ -5,7 +5,7 @@
    (default: 5 discs = 100 pairs). Data lives in localStorage.
    ========================================================= */
 
-const APP_VERSION = '1.18.0'; // keep in step with CACHE in sw.js
+const APP_VERSION = '1.19.0'; // keep in step with CACHE in sw.js
 const DEFAULT_MOLDS = [
   { name: 'JK Pro Aviar',        short: 'JK Aviar' },
   { name: 'KC Pro Aviar',        short: 'KC Aviar' },
@@ -1005,14 +1005,10 @@ const hourLabel = (h) => (h === 0 ? '12a' : h < 12 ? h + 'a' : h === 12 ? '12p' 
 const signPct = (v) => `${v >= 0 ? '▲ +' : '▼ '}${Math.abs(Math.round(v * 100))}%`;
 const MIN_GROUP_PUTTS = 40;
 
-function renderWhen(sessions) {
+// Everything behind "When do you putt best?", shared by the Trends tab and the PDF.
+function whenStats(sessions) {
   const units = puttUnits(sessions);
-  const need = (msg) => `<p class="fine">${msg}</p>`;
-  if (!units.length) {
-    $('todVerdict').innerHTML = 'Nothing logged yet.';
-    ['todBlocks', 'chartHours', 'dowBlocks'].forEach((id) => { $(id).innerHTML = ''; });
-    return;
-  }
+  if (!units.length) return null;
   const blocks = adjCompare(units, (u) => todBlock(new Date(u.ts).getHours()).key);
   const hours = adjCompare(units, (u) => new Date(u.ts).getHours());
   const dows = adjCompare(units, (u) => new Date(u.ts).getDay());
@@ -1034,23 +1030,39 @@ function renderWhen(sessions) {
     else if (g.z >= 1.3) verdict = `${head}<br><span class="sure-mid">Leaning ${nm}</span>, but it could still be chance. Keep putting at different times.`;
     else verdict = `${head}<br><span class="sure-no">No real difference yet:</span> the gap is small enough to be chance.`;
   }
-  $('todVerdict').innerHTML = verdict;
+  const bestDow = [...dows.groups.values()].filter((g) => g.putts >= MIN_GROUP_PUTTS && g.days.size > 1).sort((a, b) => b.adj - a.adj)[0] || null;
+  return {
+    units, blocks, hours, dows, verdict,
+    bestBlock: best && best.g.days.size > 1 ? best.b : null,
+    bestDow: dows.groups.size > 1 ? bestDow : null,
+  };
+}
+
+// Too little to trust: one day only, or few putts.
+const thinGroup = (g) => g.days.size < 2 || g.putts < MIN_GROUP_PUTTS;
+
+function renderWhen(sessions) {
+  const w = whenStats(sessions);
+  if (!w) {
+    $('todVerdict').innerHTML = 'Nothing logged yet.';
+    ['todBlocks', 'chartHours', 'dowBlocks'].forEach((id) => { $(id).innerHTML = ''; });
+    return;
+  }
+  const { units, blocks, hours, dows, bestBlock, bestDow } = w;
+  $('todVerdict').innerHTML = w.verdict;
 
   const box = (title, sub, g, isBest) => g
-    ? `<div class="split tod${isBest ? ' best' : ''}${g.days.size < 2 || g.putts < MIN_GROUP_PUTTS ? ' thin' : ''}"><span>${title}</span>${Math.round(g.adj * 100)}%<span>${g.putts} putts${g.putts >= MIN_GROUP_PUTTS && blocks.groups.size > 1 ? ' · ' + signPct(g.diff) : ''}</span>${sub ? `<span>${sub}</span>` : ''}</div>`
+    ? `<div class="split tod${isBest ? ' best' : ''}${thinGroup(g) ? ' thin' : ''}"><span>${title}</span>${Math.round(g.adj * 100)}%<span>${g.putts} putts${g.putts >= MIN_GROUP_PUTTS && blocks.groups.size > 1 ? ' · ' + signPct(g.diff) : ''}</span>${sub ? `<span>${sub}</span>` : ''}</div>`
     : `<div class="split tod empty"><span>${title}</span>–<span>no putts</span>${sub ? `<span>${sub}</span>` : ''}</div>`;
-  $('todBlocks').innerHTML = TOD_BLOCKS.map((b) => box(b.name, b.hours, blocks.groups.get(b.key), best && best.b === b && best.g.days.size > 1)).join('');
+  $('todBlocks').innerHTML = TOD_BLOCKS.map((b) => box(b.name, b.hours, blocks.groups.get(b.key), b === bestBlock)).join('');
 
   $('chartHours').innerHTML = hourChart(hours);
 
-  const bestDow = [...dows.groups.values()].filter((g) => g.putts >= MIN_GROUP_PUTTS && g.days.size > 1).sort((a, b) => b.adj - a.adj)[0];
-  $('dowBlocks').innerHTML = dows.groups.size
-    ? [1, 2, 3, 4, 5, 6, 0].map((k) => {
-      const g = dows.groups.get(k);
-      return g ? `<div class="split tod${dows.groups.size > 1 && bestDow === g ? ' best' : ''}${g.days.size < 2 || g.putts < MIN_GROUP_PUTTS ? ' thin' : ''}"><span>${DOW[k]}</span>${Math.round(g.adj * 100)}%<span>${g.putts}</span></div>`
-        : `<div class="split tod empty"><span>${DOW[k]}</span>–<span>0</span></div>`;
-    }).join('')
-    : need('Nothing yet.');
+  $('dowBlocks').innerHTML = [1, 2, 3, 4, 5, 6, 0].map((k) => {
+    const g = dows.groups.get(k);
+    return g ? `<div class="split tod${bestDow === g ? ' best' : ''}${thinGroup(g) ? ' thin' : ''}"><span>${DOW[k]}</span>${Math.round(g.adj * 100)}%<span>${g.putts}</span></div>`
+      : `<div class="split tod empty"><span>${DOW[k]}</span>–<span>0</span></div>`;
+  }).join('');
   $('todNote').innerHTML = `Percentages are adjusted for distance: a time when you happened to putt more from long range isn't marked down for it. ▲/▼ compare with all your other putts. Green = best time with putts on 2+ different days. Faded boxes and bars come from a single day or few putts, so they could be one good or bad day. On the hour chart, the dashed line is your average (${Math.round(blocks.overall * 100)}%) and the thin lines show each hour's likely range.${units.some((u) => !u.exact) ? ' Tests saved before v1.14 are counted at the middle of the test; newer ones putt by putt.' : ''}`;
 }
 
@@ -1156,12 +1168,12 @@ const PICK_LEVELS = {
   close: ['Close call', 'sure-no'], early: ['Early guess', 'sure-no'],
 };
 
-function leaguePickHtml(ranked) {
-  const q = leaguePick(ranked);
+// The league night pick in words, shared by the Trends tab and the PDF.
+function leaguePickText(q) {
   const names = (list) => list.map((r) => esc(r.ent.short)).join(', ');
   if (!q.pick) {
-    return `<p><b>No pick yet.</b> It needs at least two putters from your disc list thrown from all four distances. ${
-      q.ready.length ? `So far only ${names(q.ready)} has been.` : 'Finish a test and save it to Trends to get one.'}</p>`;
+    return { label: 'No pick yet', cls: '', notes: [], why: `It needs at least two putters from your disc list thrown from all four distances. ${
+      q.ready.length ? `So far only ${names(q.ready)} has been.` : 'Finish a test and save it to Trends to get one.'}` };
   }
   const { pick, toughest, level, close, feelsBetter } = q;
   const [label, cls] = PICK_LEVELS[level];
@@ -1177,6 +1189,14 @@ function leaguePickHtml(ranked) {
   if (feelsBetter && level !== 'early') notes.push(`${esc(feelsBetter.r.ent.short)} feels better to you (${feelsBetter.r.feel.toFixed(1)} vs ${pick.feel.toFixed(1)} out of 5), so it's a fair pick too.`);
   if (q.waiting.length) notes.push(`Not compared yet, needs putts from every distance: ${names(q.waiting)}.`);
   if (q.retired) notes.push(`${esc(q.retired.ent.short)} scored higher (${f1(q.retired.avg)}) but isn't in your disc list any more.`);
+  return { label, cls, why, notes };
+}
+
+function leaguePickHtml(ranked) {
+  const q = leaguePick(ranked);
+  const { pick } = q;
+  const { label, cls, why, notes } = leaguePickText(q);
+  if (!pick) return `<p><b>${label}.</b> ${why}</p>`;
   return `
     <div class="pick-name"><i class="chip" style="background:${pick.ent.color}"></i>${esc(pick.ent.name)}</div>
     <p><b class="${cls}">${label}.</b> ${why}</p>
@@ -1233,6 +1253,21 @@ function spitStats(sessions, ranked) {
   };
 }
 
+function spitVerdict(q) {
+  const names = (list) => list.map((x) => esc(x.ent.short)).join(', ');
+  const rate = (x) => `${per100(x.spits, x.pairs)} per 100 pairs`;
+  if (!q.fewest.length) return `Comparing putters needs at least ${SURE_MIN_PAIRS} pairs with two of them.`;
+  if (q.fewest[0].rate === q.most[0].rate) return 'Your putters spit out equally often so far.';
+  const head = `Fewest: <b>${names(q.fewest)}</b> (${rate(q.fewest[0])}). Most: <b>${names(q.most)}</b> (${rate(q.most[0])}).<br>`;
+  if (!q.fair) return head + '<span class="sure-no">Not a fair comparison yet:</span> some putters were thrown more from long range than others.';
+  if (q.chance === null) return head + '<span class="sure-no">Too few spit-outs to tell yet:</span> the gap could easily be chance.';
+  if (q.chance < 0.05) return head + '<span class="sure-yes">A real difference:</span> gaps this big between your putters are unlikely to be chance.';
+  return head + '<span class="sure-no">No real difference yet:</span> the gaps are small enough to be chance.';
+}
+
+// Share of missed putts that were spit-outs (0–1), or null with no misses.
+const spitShare = (spits, missed) => (missed ? Math.min(1, spits / missed) : null);
+
 function renderSpits(sessions, ranked, all) {
   const q = spitStats(sessions, ranked);
   $('spitCharts').hidden = !all.spits;
@@ -1243,31 +1278,19 @@ function renderSpits(sessions, ranked, all) {
     ['spitTotals', 'chartSpitDiscs', 'spitDists', 'chartSpitTests', 'spitNote'].forEach((id) => { $(id).innerHTML = ''; });
     return;
   }
-  const names = (list) => list.map((x) => esc(x.ent.short)).join(', ');
-  const rate = (x) => `${per100(x.spits, x.pairs)} per 100 pairs`;
-  let verdict;
-  if (!q.fewest.length) verdict = `Comparing putters needs at least ${SURE_MIN_PAIRS} pairs with two of them.`;
-  else if (q.fewest[0].rate === q.most[0].rate) verdict = 'Your putters spit out equally often so far.';
-  else {
-    verdict = `Fewest: <b>${names(q.fewest)}</b> (${rate(q.fewest[0])}). Most: <b>${names(q.most)}</b> (${rate(q.most[0])}).<br>`;
-    if (!q.fair) verdict += '<span class="sure-no">Not a fair comparison yet:</span> some putters were thrown more from long range than others.';
-    else if (q.chance === null) verdict += '<span class="sure-no">Too few spit-outs to tell yet:</span> the gap could easily be chance.';
-    else if (q.chance < 0.05) verdict += '<span class="sure-yes">A real difference:</span> gaps this big between your putters are unlikely to be chance.';
-    else verdict += '<span class="sure-no">No real difference yet:</span> the gaps are small enough to be chance.';
-  }
-  $('spitVerdict').innerHTML = verdict;
+  $('spitVerdict').innerHTML = spitVerdict(q);
 
   const missed = all.putts - all.made;
   $('spitTotals').innerHTML = stat('Spit-outs', all.spits, `in ${all.n} pairs`) +
     stat('Per 100 pairs', per100(all.spits, all.n), 'all putters') +
-    stat('Share of misses', missed ? Math.min(100, Math.round((all.spits / missed) * 100)) + '%' : '–', `${all.spits} of ${missed} missed putts`);
+    stat('Share of misses', p0(spitShare(all.spits, missed)), `${all.spits} of ${missed} missed putts`);
   $('chartSpitDiscs').innerHTML = spitDiscChart(q.discs);
   $('spitDists').innerHTML = q.dists.map((x) => (x.pairs
     ? `<div class="split tod${x.pairs < SURE_MIN_PAIRS ? ' thin' : ''}"><span>${x.d} ft</span>${per100(x.spits, x.pairs)}<span>${x.spits} in ${x.pairs} pairs</span></div>`
     : `<div class="split tod empty"><span>${x.d} ft</span>–<span>no pairs</span></div>`)).join('');
 
   const vals = q.tests.map((t) => (t.pairs ? (t.spits / t.pairs) * 100 : null));
-  const step = [1, 2, 5, 10, 20, 25, 50].find((s) => s * 4 >= Math.max(...vals)) || Math.ceil(Math.max(...vals) / 4);
+  const step = spitStep(vals);
   $('chartSpitTests').innerHTML = lineChart({
     labels: sessions.map(testLabel), series: [{ label: 'Per 100 pairs', color: SPIT_COLOR, vals }],
     yMax: step * 4, ticks: [0, 1, 2, 3, 4].map((i) => i * step),
@@ -1277,6 +1300,9 @@ function renderSpits(sessions, ranked, all) {
   $('spitNote').innerHTML = `Counts the pairs you tagged <b>Spit-out</b>, plus any extras you added on the Feel tab, so it's only as complete as your tagging. Extras have no distance, so the distance boxes leave them out.${
     q.skipped ? ` The distance boxes also leave out ${q.skipped} test${q.skipped === 1 ? '' : 's'} saved before v1.14, which didn't keep each pair.` : ''} Tagging a spit-out doesn't change a putter's score; it only breaks ties within a test.`;
 }
+
+// Axis step so that four steps cover the highest rate.
+const spitStep = (vals) => [1, 2, 5, 10, 20, 25, 50].find((s) => s * 4 >= Math.max(...vals)) || Math.ceil(Math.max(...vals) / 4);
 
 // One bar per disc, fewest spit-outs first.
 function spitDiscChart(discs) {
@@ -1296,6 +1322,87 @@ function spitDiscChart(discs) {
   return svg + '</svg>';
 }
 
+// Your all-time totals across every disc, shared by the Trends tab and the PDF.
+// extras = [label, value, small print] for each figure that isn't a plain total.
+function myTotals(sessions) {
+  const all = overallFrom(sessions.flatMap((h) => h.molds));
+  const perTest = sessions.map((h) => { const o = overallFrom(h.molds); return { h, v: o.putts ? o.made / o.putts : null }; }).filter((q) => q.v !== null);
+  const extras = [];
+  if (perTest.length) {
+    const vals = perTest.map((q) => q.v);
+    const solidT = perTest.filter((q) => solidTest(q.h));
+    const pickFrom = solidT.length ? solidT : perTest;
+    const bestT = pickFrom.reduce((a, q) => (q.v > a.v ? q : a));
+    const last = perTest[perTest.length - 1];
+    extras.push(['Tests', perTest.length, `${all.putts} putts total`]);
+    extras.push(['Best test', p0(bestT.v), esc(bestT.h.label || fmtDate(bestT.h.start)) + (solidT.length && solidT.length < perTest.length ? ' · tests under half done skipped' : '')]);
+    extras.push(['Latest test', p0(last.v), (last.h.current ? 'current, unsaved' : esc(last.h.label || fmtDate(last.h.start))) + (last.h.n < last.h.slots ? ` · ${last.h.n}/${last.h.slots} pairs` : '')]);
+    const before = perTest.slice(0, -1);
+    if (before.length) {
+      const o = overallFrom(before.flatMap((q) => q.h.molds));
+      const prevAvg = o.made / o.putts;
+      const lo = overallFrom(last.h.molds);
+      const q = prevAvg * (1 - prevAvg) || 0.01;
+      const z = (last.v - prevAvg) / Math.sqrt(q / lo.putts + q / o.putts);
+      extras.push(['Latest vs before', signPct(last.v - prevAvg), `your earlier tests: ${p0(prevAvg)}${Math.abs(z) < 2 ? ' · within normal ups and downs' : last.v > prevAvg ? ' · a real step up' : ' · a real dip'}`]);
+    }
+  }
+  // consistency (you, all discs); "luck alone" = the swing you'd see with no real change at all
+  const pAll = all.putts ? all.made / all.putts : 0.5;
+  const luck = (putts) => Math.sqrt((pAll * (1 - pAll)) / putts);
+  const solidPer = perTest.filter((q) => solidTest(q.h));
+  const testSd = sdev(solidPer.map((q) => q.v));
+  if (testSd !== null) {
+    const lk = mean(solidPer.map((q) => luck(q.h.n * 2)));
+    extras.push(['Test-to-test swing', `±${Math.round(testSd * 100)}%`, `how much your make % changes between tests · luck alone ±${Math.round(lk * 100)}%`]);
+  }
+  const rr = sessions.map(roundRows).filter(Boolean);
+  const roundSd = mean(rr.map((rows) => sdev(rows.filter((q) => q.n >= 3).map((q) => q.made / (q.n * 2)))).filter((v) => v !== null));
+  if (roundSd !== null) {
+    const lk = mean(rr.flatMap((rows) => rows.filter((q) => q.n >= 3).map((q) => luck(q.n * 2))));
+    extras.push(['Round-to-round swing', `±${Math.round(roundSd * 100)}%`, `within a test, averaged · luck alone ±${Math.round(lk * 100)}%`]);
+  }
+  if (rr.length) {
+    const sumR = (pick) => rr.reduce((a, rows) => { const q = pick(rows); return { n: a.n + q.n, made: a.made + q.made }; }, { n: 0, made: 0 });
+    const r1 = sumR((rows) => rows[0]), rl = sumR((rows) => rows[rows.length - 1]);
+    if (r1.n && rl.n) {
+      const a = r1.made / (r1.n * 2), b = rl.made / (rl.n * 2);
+      const q = pAll * (1 - pAll) || 0.01;
+      const z = (b - a) / Math.sqrt(q / (r1.n * 2) + q / (rl.n * 2));
+      extras.push(['Warm-up / fatigue', signPct(b - a), `round 1 ${pct(r1.made, r1.n * 2)} → last round ${pct(rl.made, rl.n * 2)}${Math.abs(z) < 2 ? ' · could be chance' : b > a ? ' · you warm up' : ' · you tire'}`]);
+    }
+  }
+  // distance drop-off: weighted least-squares slope of make % across all distances
+  const dpts = DISTS.map((d) => ({ d, n: all.byD[d].n, v: all.byD[d].n ? (all.byD[d].first + all.byD[d].second) / (all.byD[d].n * 2) : null })).filter((q) => q.n);
+  if (dpts.length >= 2) {
+    const W = dpts.reduce((a, q) => a + q.n, 0);
+    const mx = dpts.reduce((a, q) => a + q.d * q.n, 0) / W, my = dpts.reduce((a, q) => a + q.v * q.n, 0) / W;
+    const den = dpts.reduce((a, q) => a + q.n * (q.d - mx) ** 2, 0);
+    const slope = den ? dpts.reduce((a, q) => a + q.n * (q.d - mx) * (q.v - my), 0) / den : 0;
+    extras.push(['Distance drop-off', `${Math.round(-slope * 5 * 100)}%`, 'make % lost per 5 ft (all distances)']);
+  }
+  const mo = momentum(sessions);
+  if (mo) {
+    const z = mo.mk.diff !== undefined ? (mo.mk.adj - mo.ms.adj) / Math.sqrt((pAll * (1 - pAll) || 0.01) * (1 / mo.mk.putts + 1 / mo.ms.putts)) : 0;
+    extras.push(['Momentum', `${Math.round(mo.mk.adj * 100)}% / ${Math.round(mo.ms.adj * 100)}%`, `1st putt after a make / after a miss${Math.abs(z) < 2 ? ' · could be chance' : mo.mk.adj > mo.ms.adj ? ' · makes carry over' : ' · you bounce back'}`]);
+  }
+  // pair extras from tests saved with v1.7+
+  const xs = sessions.map((h) => h.x).filter((x) => x && x.pairs);
+  const ax = xs.length ? xs.reduce((a, x) => {
+    for (const k of ['pairs', 'both', 'none', 'firstMiss', 'comeback']) a[k] += x[k];
+    a.bestStreak = Math.max(a.bestStreak, x.bestStreak);
+    return a;
+  }, { pairs: 0, both: 0, none: 0, firstMiss: 0, comeback: 0, bestStreak: 0 }) : null;
+  return { all, ax, rr, extras };
+}
+
+// The best disc at one distance, by 'pts' or 'first', leaving out discs barely thrown from there.
+function bestAt(ranked, d, key) {
+  const enough = Math.min(5, Math.max(...ranked.map((x) => x.distPct[d].n)));
+  return ranked.filter((r) => r.distPct[d][key] !== null && r.distPct[d].n >= enough)
+    .sort((a, b) => b.distPct[d][key] - a.distPct[d][key])[0];
+}
+
 function renderTrends() {
   const sessions = trendSessions();
   $('incCurrent').checked = S.settings.includeCurrent;
@@ -1308,75 +1415,8 @@ function renderTrends() {
   const ents = trendEntities(sessions);
   const ranked = allTimeStats(sessions, ents);
 
-  const all = overallFrom(sessions.flatMap((h) => h.molds));
-  const perTest = sessions.map((h) => { const o = overallFrom(h.molds); return { h, v: o.putts ? o.made / o.putts : null }; }).filter((q) => q.v !== null);
-  let extra = '';
-  if (perTest.length) {
-    const vals = perTest.map((q) => q.v);
-    const solidT = perTest.filter((q) => solidTest(q.h));
-    const pickFrom = solidT.length ? solidT : perTest;
-    const bestT = pickFrom.reduce((a, q) => (q.v > a.v ? q : a));
-    const last = perTest[perTest.length - 1];
-    extra += stat('Tests', perTest.length, `${all.putts} putts total`);
-    extra += stat('Best test', p0(bestT.v), esc(bestT.h.label || fmtDate(bestT.h.start)) + (solidT.length && solidT.length < perTest.length ? ' · tests under half done skipped' : ''));
-    extra += stat('Latest test', p0(last.v), (last.h.current ? 'current, unsaved' : esc(last.h.label || fmtDate(last.h.start))) + (last.h.n < last.h.slots ? ` · ${last.h.n}/${last.h.slots} pairs` : ''));
-    const before = perTest.slice(0, -1);
-    if (before.length) {
-      const o = overallFrom(before.flatMap((q) => q.h.molds));
-      const prevAvg = o.made / o.putts;
-      const lo = overallFrom(last.h.molds);
-      const q = prevAvg * (1 - prevAvg) || 0.01;
-      const z = (last.v - prevAvg) / Math.sqrt(q / lo.putts + q / o.putts);
-      extra += stat('Latest vs before', signPct(last.v - prevAvg), `your earlier tests: ${p0(prevAvg)}${Math.abs(z) < 2 ? ' · within normal ups and downs' : last.v > prevAvg ? ' · a real step up' : ' · a real dip'}`);
-    }
-  }
-  // consistency (you, all discs); "luck alone" = the swing you'd see with no real change at all
-  const pAll = all.putts ? all.made / all.putts : 0.5;
-  const luck = (putts) => Math.sqrt((pAll * (1 - pAll)) / putts);
-  const solidPer = perTest.filter((q) => solidTest(q.h));
-  const testSd = sdev(solidPer.map((q) => q.v));
-  if (testSd !== null) {
-    const lk = mean(solidPer.map((q) => luck(q.h.n * 2)));
-    extra += stat('Test-to-test swing', `±${Math.round(testSd * 100)}%`, `how much your make % changes between tests · luck alone ±${Math.round(lk * 100)}%`);
-  }
-  const rr = sessions.map(roundRows).filter(Boolean);
-  const roundSd = mean(rr.map((rows) => sdev(rows.filter((q) => q.n >= 3).map((q) => q.made / (q.n * 2)))).filter((v) => v !== null));
-  if (roundSd !== null) {
-    const lk = mean(rr.flatMap((rows) => rows.filter((q) => q.n >= 3).map((q) => luck(q.n * 2))));
-    extra += stat('Round-to-round swing', `±${Math.round(roundSd * 100)}%`, `within a test, averaged · luck alone ±${Math.round(lk * 100)}%`);
-  }
-  if (rr.length) {
-    const sumR = (pick) => rr.reduce((a, rows) => { const q = pick(rows); return { n: a.n + q.n, made: a.made + q.made }; }, { n: 0, made: 0 });
-    const r1 = sumR((rows) => rows[0]), rl = sumR((rows) => rows[rows.length - 1]);
-    if (r1.n && rl.n) {
-      const a = r1.made / (r1.n * 2), b = rl.made / (rl.n * 2);
-      const q = pAll * (1 - pAll) || 0.01;
-      const z = (b - a) / Math.sqrt(q / (r1.n * 2) + q / (rl.n * 2));
-      extra += stat('Warm-up / fatigue', signPct(b - a), `round 1 ${pct(r1.made, r1.n * 2)} → last round ${pct(rl.made, rl.n * 2)}${Math.abs(z) < 2 ? ' · could be chance' : b > a ? ' · you warm up' : ' · you tire'}`);
-    }
-  }
-  // distance drop-off: weighted least-squares slope of make % across all distances
-  const dpts = DISTS.map((d) => ({ d, n: all.byD[d].n, v: all.byD[d].n ? (all.byD[d].first + all.byD[d].second) / (all.byD[d].n * 2) : null })).filter((q) => q.n);
-  if (dpts.length >= 2) {
-    const W = dpts.reduce((a, q) => a + q.n, 0);
-    const mx = dpts.reduce((a, q) => a + q.d * q.n, 0) / W, my = dpts.reduce((a, q) => a + q.v * q.n, 0) / W;
-    const den = dpts.reduce((a, q) => a + q.n * (q.d - mx) ** 2, 0);
-    const slope = den ? dpts.reduce((a, q) => a + q.n * (q.d - mx) * (q.v - my), 0) / den : 0;
-    extra += stat('Distance drop-off', `${Math.round(-slope * 5 * 100)}%`, 'make % lost per 5 ft (all distances)');
-  }
-  const mo = momentum(sessions);
-  if (mo) {
-    const z = mo.mk.diff !== undefined ? (mo.mk.adj - mo.ms.adj) / Math.sqrt((pAll * (1 - pAll) || 0.01) * (1 / mo.mk.putts + 1 / mo.ms.putts)) : 0;
-    extra += stat('Momentum', `${Math.round(mo.mk.adj * 100)}% / ${Math.round(mo.ms.adj * 100)}%`, `1st putt after a make / after a miss${Math.abs(z) < 2 ? ' · could be chance' : mo.mk.adj > mo.ms.adj ? ' · makes carry over' : ' · you bounce back'}`);
-  }
-  // pair extras from tests saved with v1.7+
-  const xs = sessions.map((h) => h.x).filter((x) => x && x.pairs);
-  const ax = xs.length ? xs.reduce((a, x) => {
-    for (const k of ['pairs', 'both', 'none', 'firstMiss', 'comeback']) a[k] += x[k];
-    a.bestStreak = Math.max(a.bestStreak, x.bestStreak);
-    return a;
-  }, { pairs: 0, both: 0, none: 0, firstMiss: 0, comeback: 0, bestStreak: 0 }) : null;
-  $('myAllTime').innerHTML = sessions.length ? totalsCard(all, ax, extra) : '<p class="fine">Nothing logged yet.</p>';
+  const { all, ax, rr, extras } = myTotals(sessions);
+  $('myAllTime').innerHTML = sessions.length ? totalsCard(all, ax, extras.map((q) => stat(...q)).join('')) : '<p class="fine">Nothing logged yet.</p>';
   $('leaguePick').innerHTML = leaguePickHtml(ranked);
   const openCards = new Set([...document.querySelectorAll('.rank-card')].filter((el) => el.open).map((el) => el.dataset.name));
   $('allTimeCards').innerHTML = ranked.map((r) => {
@@ -1404,9 +1444,7 @@ function renderTrends() {
   renderWhen(sessions);
 
   $('bestByDist').innerHTML = ranked.length ? DISTS.map((d) => {
-    const best = (key) => [...ranked].filter((r) => r.distPct[d][key] !== null && r.distPct[d].n >= Math.min(5, Math.max(...ranked.map((x) => x.distPct[d].n))))
-      .sort((a, b) => b.distPct[d][key] - a.distPct[d][key])[0];
-    const bp = best('pts'), bf = best('first');
+    const bp = bestAt(ranked, d, 'pts'), bf = bestAt(ranked, d, 'first');
     return `<div class="split"><span>${d} ft</span>${bp ? esc(bp.ent.short) + ' ' + p0(bp.distPct[d].pts) : '–'}<span>1st: ${bf ? esc(bf.ent.short) + ' ' + p0(bf.distPct[d].first) : '–'}</span></div>`;
   }).join('') : '<p class="fine">Nothing logged yet.</p>';
 
@@ -1518,13 +1556,16 @@ function distTrendChart(sessions) {
   return lineChart({ labels: sessions.map(testLabel), series, yMax: 100, ticks: [0, 25, 50, 75, 100], fmt: pctFmt, tipHead: (i) => testTip(sessions[i]) });
 }
 
+// All-time makes by round number.
+const roundTotals = (rr) => CYCLES.map((c) => {
+  let n = 0, made = 0;
+  rr.forEach((rows) => { const q = rows[c - 1]; if (q) { n += q.n; made += q.made; } });
+  return { c, n, made, v: n ? made / (n * 2) : null };
+}).filter((q) => q.n);
+
 // All-time make % by round number: do you warm up, or tire?
 function roundChart(rr) {
-  const tot = CYCLES.map((c) => {
-    let n = 0, made = 0;
-    rr.forEach((rows) => { const q = rows[c - 1]; if (q) { n += q.n; made += q.made; } });
-    return { c, n, made, v: n ? made / (n * 2) : null };
-  }).filter((q) => q.n);
+  const tot = roundTotals(rr);
   const W = 360, H = 170, L = 34, R = 8, T = 18, B = 34;
   const bw = (W - L - R) / tot.length;
   const yAt = (v) => T + (1 - v) * (H - T - B);
@@ -1640,6 +1681,7 @@ function placesChart(ranked) {
 }
 
 function setupTrends() {
+  $('exportTrendsPdf').addEventListener('click', exportTrendsPDF);
   $('trendMetric').addEventListener('change', renderTrends);
   $('incCurrent').addEventListener('change', (ev) => { S.settings.includeCurrent = ev.target.checked; save(); renderTrends(); });
   $('sessionList').addEventListener('click', (ev) => {
@@ -2111,6 +2153,12 @@ function exportCSV() {
 function exportHistoryCSV() {
   if (!S.history.length && !Object.keys(S.entries).length) { toast('No history yet'); return; }
   shareOrDownload(`putter-history-${today()}.csv`, buildHistoryCSV(), 'text/csv');
+}
+
+function exportTrendsPDF() {
+  const sessions = trendSessions();
+  if (!sessions.length) { toast('No saved tests to export yet'); return; }
+  shareOrDownload(`putting-report-${today()}.pdf`, buildTrendsPDF(sessions), 'application/pdf');
 }
 
 function backupData() {
