@@ -207,6 +207,9 @@
         <ul id="sessionList" class="log-list"></ul>
         </div>
       </details>
+
+      <button class="btn primary wide" id="exportTrendsPdf" type="button">📄 Export Trends to PDF</button>
+      <p class="fine">Makes a report of everything on this tab, ready to share or print. It includes the current test only if that's ticked above.</p>
     </section>
 
     <!-- ============ FEEL ============ -->
@@ -442,6 +445,7 @@
 
       <h4>What's new in <span id="aboutVer2"></span></h4>
       <ul>
+        <li><b>Export Trends to PDF</b> at the end of Trends: every statistic on that tab in a report you can share or print.</li>
         <li><b>Spit-out stats</b> in Trends: which putter spits out least, by distance and over time, and whether the difference is real. Each putter's ranking card shows its spit-outs too.</li>
         <li><b>Trends starts with your league night putter:</b> which one to throw, why, and how sure that is. Rankings come next, and the other statistics are in sections you tap to open.</li>
         <li><b>Safer backup with two phones:</b> if another phone has backed up since, its tests are combined with this phone's instead of being replaced.</li>
@@ -470,6 +474,7 @@
   <div class="tip" id="chartTip" hidden></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <script src="trends-pdf.js" defer></script>
   <script src="app.js" defer></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 'use strict';
-/* Runs the real index.html + app.js in Node with no packages to install: a small stand-in for
+/* Runs the real index.html + trends-pdf.js + app.js in Node with no packages to install: a small stand-in for
    the page, a clock the test controls, and (see fake-github.js) a pretend GitHub.
    Nothing here touches the network. It checks logic, not layout or styling. */
 
@@ -194,6 +194,7 @@ function openApp({ saved, backup, github, now = START, source, html } = {}) {
     TextEncoder, TextDecoder, btoa, atob, URL, Blob, AbortController,
   };
   const context = vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'trends-pdf.js'), 'utf8'), context, { filename: 'trends-pdf.js' });
   vm.runInContext(source || fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8'), context, { filename: 'app.js' });
 
   const run = (code) => vm.runInContext(code, context);
