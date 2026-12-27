@@ -5,7 +5,7 @@
    (default: 5 discs = 100 pairs). Data lives in localStorage.
    ========================================================= */
 
-const APP_VERSION = '1.16.0'; // keep in step with CACHE in sw.js
+const APP_VERSION = '1.16.1'; // keep in step with CACHE in sw.js
 const DEFAULT_MOLDS = [
   { name: 'JK Pro Aviar',        short: 'JK Aviar' },
   { name: 'KC Pro Aviar',        short: 'KC Aviar' },
@@ -1620,6 +1620,10 @@ function setRounds(r) {
     }
     for (const e of extra) delete S.entries[slotKey(e.m, e.d, e.c)];
     if (extra.length) S.undo = []; // those slots no longer exist
+    // forget undo steps up to the last one that touched a dropped round, so Undo can't bring its pairs back
+    const gone = (key) => Number(key.split('-')[2]) > r;
+    const last = S.undo.findLastIndex((u) => u.changes.some(({ key }) => gone(key)));
+    S.undo = S.undo.slice(last + 1).map((u) => (u.sel && u.sel.c > r ? { ...u, sel: { ...u.sel, c: 1 } } : u));
   }
   S.settings.rounds = r;
   if (S.sel.c > r) S.sel = firstEmptyAt(S.sel.d) || firstEmpty() || { ...S.sel, c: 1 };
