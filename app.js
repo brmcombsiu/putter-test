@@ -5,7 +5,7 @@
    (default: 5 discs = 100 pairs). Data lives in localStorage.
    ========================================================= */
 
-const APP_VERSION = '1.16.1'; // keep in step with CACHE in sw.js
+const APP_VERSION = '1.17.0'; // keep in step with CACHE in sw.js
 const DEFAULT_MOLDS = [
   { name: 'JK Pro Aviar',        short: 'JK Aviar' },
   { name: 'KC Pro Aviar',        short: 'KC Aviar' },
@@ -1126,6 +1126,66 @@ function rankSureHtml(list) {
   }).join('')}</ul>`;
 }
 
+// Which putter to throw at the next league night: the best all-time score among the discs
+// in the current list that have been thrown from every distance (a disc only thrown from
+// 20 ft would look too good). Close rivals are the ones it isn't clearly better than.
+function leaguePick(ranked) {
+  const listed = S.molds.map((m) => ranked.find((r) => r.ent.name === m.name) || { ent: { name: m.name, short: m.short }, pairs: 0, avg: null });
+  const isReady = (r) => r.avg !== null && !r.missing;
+  const ready = ranked.filter((r) => listed.includes(r) && isReady(r));
+  const waiting = listed.filter((r) => !isReady(r));
+  if (ready.length < 2) return { pick: null, ready, waiting };
+  const [pick, ...others] = ready;
+  const est = (r) => ({ score: r.avg, se: r.se });
+  const rivals = others.map((r) => ({ r, p: sureness(est(pick), est(r), Math.min(pick.pairs, r.pairs)).p }));
+  const toughest = rivals.reduce((a, q) => (q.p < a.p ? q : a));
+  const early = ready.some((r) => r.pairs < SURE_MIN_PAIRS);
+  const level = early ? 'early' : toughest.p >= 0.95 ? 'clear' : toughest.p >= 0.8 ? 'likely' : 'close';
+  const close = rivals.filter((q) => q.p < 0.8);
+  // feel settles close calls, as on the Feel tab
+  const feelsBetter = close.filter((q) => q.r.feel && pick.feel && q.r.feel > pick.feel).sort((a, b) => b.r.feel - a.r.feel)[0] || null;
+  // a disc no longer in the list can still have the best score
+  const retired = ranked.find((r) => !listed.includes(r) && isReady(r) && r.avg > pick.avg) || null;
+  return { pick, ready, waiting, toughest, level, close, feelsBetter, retired };
+}
+
+const PICK_LEVELS = {
+  clear: ['Clear pick', 'sure-yes'], likely: ['Likely your best', 'sure-mid'],
+  close: ['Close call', 'sure-no'], early: ['Early guess', 'sure-no'],
+};
+
+function leaguePickHtml(ranked) {
+  const q = leaguePick(ranked);
+  const names = (list) => list.map((r) => esc(r.ent.short)).join(', ');
+  if (!q.pick) {
+    return `<p><b>No pick yet.</b> It needs at least two putters from your disc list thrown from all four distances. ${
+      q.ready.length ? `So far only ${names(q.ready)} has been.` : 'Finish a test and save it to Trends to get one.'}</p>`;
+  }
+  const { pick, toughest, level, close, feelsBetter } = q;
+  const [label, cls] = PICK_LEVELS[level];
+  const sure = Math.round(toughest.p * 100);
+  const rival = esc(toughest.r.ent.short);
+  const why = {
+    clear: `At least ${Math.min(sure, 99)}% sure it beats each of your other putters.`,
+    likely: `${sure}% sure it beats ${rival}, its closest rival.`,
+    close: `It has your best score, but ${names(close.map((c) => c.r))} could be just as good.`,
+    early: 'It has your best score, but there are too few putts to trust it yet. Save another test to firm it up.',
+  }[level];
+  const notes = [];
+  if (feelsBetter && level !== 'early') notes.push(`${esc(feelsBetter.r.ent.short)} feels better to you (${feelsBetter.r.feel.toFixed(1)} vs ${pick.feel.toFixed(1)} out of 5), so it's a fair pick too.`);
+  if (q.waiting.length) notes.push(`Not compared yet, needs putts from every distance: ${names(q.waiting)}.`);
+  if (q.retired) notes.push(`${esc(q.retired.ent.short)} scored higher (${f1(q.retired.avg)}) but isn't in your disc list any more.`);
+  return `
+    <div class="pick-name"><i class="chip" style="background:${pick.ent.color}"></i>${esc(pick.ent.name)}</div>
+    <p><b class="${cls}">${label}.</b> ${why}</p>
+    <div class="pick-stats">
+      <div class="split"><span>Score</span>${f1(pick.avg)}<span>out of 60</span></div>
+      <div class="split"><span>1st putts made</span>${p0(pick.firstPct)}<span>${pick.pairs} thrown</span></div>
+      <div class="split"><span>Next best</span>${f1(q.ready[1].avg)}<span>${esc(q.ready[1].ent.short)}</span></div>
+    </div>
+    ${notes.map((t) => `<p class="fine">${t}</p>`).join('')}`;
+}
+
 function renderTrends() {
   const sessions = trendSessions();
   $('incCurrent').checked = S.settings.includeCurrent;
@@ -1206,21 +1266,26 @@ function renderTrends() {
     a.bestStreak = Math.max(a.bestStreak, x.bestStreak);
     return a;
   }, { pairs: 0, both: 0, none: 0, firstMiss: 0, comeback: 0, bestStreak: 0 }) : null;
-  $('myAllTime').innerHTML = sessions.length ? totalsCard(all, ax, extra) : '';
+  $('myAllTime').innerHTML = sessions.length ? totalsCard(all, ax, extra) : '<p class="fine">Nothing logged yet.</p>';
+  $('leaguePick').innerHTML = leaguePickHtml(ranked);
+  const openCards = new Set([...document.querySelectorAll('.rank-card')].filter((el) => el.open).map((el) => el.dataset.name));
   $('allTimeCards').innerHTML = ranked.map((r) => {
     const trend = r.slope === null ? '' : ` · Trend ${r.slope >= 0 ? '▲ +' : '▼ '}${Math.abs(r.slope).toFixed(1)}/test`;
     const range = r.se !== null ? `likely ${Math.max(0, r.avg - 1.96 * r.se).toFixed(0)}–${Math.min(NORM_TOTAL, r.avg + 1.96 * r.se).toFixed(0)}` : '';
     return `
-    <div class="card ${r.rank === 1 ? 'first' : ''}">
+    <details class="card rank-card ${r.rank === 1 ? 'first' : ''}" data-name="${esc(r.ent.name)}"${openCards.has(r.ent.name) ? ' open' : ''}>
+      <summary>
       <div class="rank">${r.rank}</div>
       <div class="card-name"><i class="chip" style="background:${r.ent.color}"></i>${esc(r.ent.name)}</div>
       <div class="card-score">${f1(r.avg)}<small>/60</small></div>
-      <div class="card-meta">${r.tests} test${r.tests === 1 ? '' : 's'} · ${r.pairs} pairs · ${r.wins} win${r.wins === 1 ? '' : 's'} · avg place ${f1(r.avgRank)} · 1st-putt ${p0(r.firstPct)}</div>
+      <div class="card-meta">1st-putt ${p0(r.firstPct)} · ${r.wins} win${r.wins === 1 ? '' : 's'} in ${r.tests} test${r.tests === 1 ? '' : 's'}</div>
+      </summary>
+      <div class="card-meta wide">${r.pairs} pairs · avg place ${f1(r.avgRank)}</div>
       <div class="card-meta wide">Score ${range}${r.missing ? ` · <i>no putts at ${r.missing} distance${r.missing === 1 ? '' : 's'} yet</i>` : ''}</div>
       <div class="card-meta wide">Best ${f1(r.best)} · Worst ${f1(r.worst)} · Last 3 ${f1(r.last3)}${trend}</div>
       <div class="card-meta wide">Consistency: ${r.sd === null ? 'needs 2+ tests' : `±${f1(r.sd)} pts between tests`}${r.roundSd !== null ? ` · ±${Math.round(r.roundSd * 100)}% between rounds` : ''}${r.feel ? ` · Feel ${r.feel.toFixed(1)}/5` : ''}</div>
       <div class="card-splits">${DISTS.map((d) => `<div class="split"><span>${d} ft</span>${p0(r.distPct[d].pts)}<span>1st ${p0(r.distPct[d].first)}</span></div>`).join('')}</div>
-    </div>`;
+    </details>`;
   }).join('');
 
   $('rankSure').innerHTML = rankSureHtml(ranked.map((r) => ({ name: r.ent.short, color: r.ent.color, score: r.avg, se: r.se, pairs: r.pairs })));
@@ -1231,7 +1296,7 @@ function renderTrends() {
       .sort((a, b) => b.distPct[d][key] - a.distPct[d][key])[0];
     const bp = best('pts'), bf = best('first');
     return `<div class="split"><span>${d} ft</span>${bp ? esc(bp.ent.short) + ' ' + p0(bp.distPct[d].pts) : '–'}<span>1st: ${bf ? esc(bf.ent.short) + ' ' + p0(bf.distPct[d].first) : '–'}</span></div>`;
-  }).join('') : '';
+  }).join('') : '<p class="fine">Nothing logged yet.</p>';
 
   const metric = $('trendMetric').value;
   const shown = metric === 'me'

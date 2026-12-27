@@ -7,7 +7,7 @@ An offline tracker for an indoor putting test (two-disc pairs per station). Plai
 **Test grid:** your discs (2–8, default 5) × 4 distances (20/25/30/35 ft) × **2, 3 or 5 rounds**. With 5 discs that's **40, 60 or 100 pairs** (80, 120 or 200 putts).
 **Scoring:** 1st-putt make = 2, 2nd-putt make = 1, both = 3. Max per disc: 3 × rounds per distance (6 / 9 / 15) and 12 × rounds in total (24 / 36 / 60).
 
-**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.16.1). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
+**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.17.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
 
 Default discs: JK Pro Aviar · KC Pro Aviar · Gateway Wizard · Dynamic Discs Judge · Discraft Focus. Change them in **Settings**.
 
@@ -75,16 +75,23 @@ build-single.py        bundles everything into dist/putter-test.html
 
 Ties are broken by 1st-putt makes, then the feel score (Feel tab), then fewer spit-outs. While a disc is only partly logged, its percentages are based on the entries logged so far.
 
-**Trends tab (all-time, across tests):** every test you save with **Save to Trends & start new test** adds to this:
-- **Your all-time totals (all discs):** % of every putt you've logged that went in, 1st/2nd-putt %, points %, by distance, number of tests, best test, latest test, and latest vs your earlier tests. The **"My overall make %"** option in the *Score over time* chart plots your overall % test by test, and each saved test lists "You 68% made".
-- **Your consistency:** test-to-test swing (how much your make % changes between tests), round-to-round swing (within a test), warm-up / fatigue (round 1 vs your last round), distance drop-off (make % lost per 5 ft), plus both-made %, missed-both %, comeback % and your longest streak. Round-by-round and pair stats are saved for tests from v1.7 on.
-- **Charts:** your make % per test (overall and per distance), make % by round number, score over time per disc, how steady each disc is (average, typical range and best-to-worst), a disc × distance heat map, and finishing places (how often each disc came 1st, 2nd, 3rd, lower). Tap any chart for details.
-- **All-time standings:** for each disc, all-time score (out of 60) with its likely range, wins, average rank, best/worst, last-3 average, consistency (± pts between tests and ± % between rounds, lower = steadier), average feel, trend (points gained or lost per test), all-time 1st-putt %, and points % and 1st-putt % at each distance.
-- **Score over time:** one line per disc. Switch the metric between score, your overall make %, 1st-putt % or points % at any single distance, and tap a test to see every disc's value.
+**Trends tab (all-time, across tests):** every test you save with **Save to Trends & start new test** adds to this. The league night pick and the rankings are always showing. Everything else is under **More statistics**, in sections you tap to open.
+- **Throw at your next league night:** the putter to use, why, and how sure that is.
+  - It's the best all-time score among the discs in your list that have been thrown from all four distances.
+  - *Clear pick* = at least 95% sure it beats every other one, *Likely your best* = at least 80%, *Close call* = below that, with the putters that could be just as good. *Early guess* = one of the putters compared has under 10 pairs.
+  - In a close call it also says if a rival feels better to you (Feel tab).
+- "Include current test" adds the unsaved test in progress. It changes the pick and everything below it. It's off by default because the per-test charts scale a half-finished test up to 60, which can look misleading.
+- **Putter rankings:** score, 1st-putt % and wins for each disc. Tap one for the rest: all-time score (out of 60) with its likely range, wins, average rank, best/worst, last-3 average, consistency (± pts between tests and ± % between rounds, lower = steadier), average feel, trend (points gained or lost per test), all-time 1st-putt %, and points % and 1st-putt % at each distance.
 - **Best at each distance:** the all-time leader at 20/25/30/35 ft, for points and for 1st putts.
+- **Compare putters:** *Is the leader really better?* (see [Statistics](#statistics-trends)), score over time per disc, how steady each disc is (average, typical range and best-to-worst), a disc × distance heat map, and finishing places (how often each disc came 1st, 2nd, 3rd, lower). Tap any chart for details.
+  - **Score over time:** one line per disc. Switch the metric between score, your overall make %, 1st-putt % or points % at any single distance, and tap a test to see every disc's value.
+- **Your putting:**
+  - **Your all-time totals (all discs):** % of every putt you've logged that went in, 1st/2nd-putt %, points %, by distance, number of tests, best test, latest test, and latest vs your earlier tests. The **"My overall make %"** option in the *Score over time* chart plots your overall % test by test, and each saved test lists "You 68% made".
+  - **Your consistency:** test-to-test swing (how much your make % changes between tests), round-to-round swing (within a test), warm-up / fatigue (round 1 vs your last round), distance drop-off (make % lost per 5 ft), plus both-made %, missed-both %, comeback % and your longest streak. Round-by-round and pair stats are saved for tests from v1.7 on.
+  - Charts of your make % per test (overall and per distance) and by round number.
+- **When do you putt best?** Time of day, hour and day of the week (see [Statistics](#statistics-trends)).
 - **Saved tests:** tap one to see its results, rename it or delete it.
-- "Include current test" adds the unsaved test in progress. It's off by default because the per-test charts scale a half-finished test up to 60, which can look misleading.
-- Discs you've removed still show in Trends from the tests they were in.
+- Discs you've removed still show in Trends from the tests they were in, but are never the league night pick.
 
 **Feel tab:** each disc is its own colour-coded card (tap to open or close), with Ratings and Details in separate boxes. Scores tell you which disc goes in most; feel tells you which one you'll trust in a league round.
 - Rate each disc 1–5 (Poor → Great) on **Release**, **Grip & comfort**, **Flight** and **Confidence**. The average is the disc's **feel score**.
