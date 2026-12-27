@@ -1620,6 +1620,10 @@ function setRounds(r) {
     }
     for (const e of extra) delete S.entries[slotKey(e.m, e.d, e.c)];
     if (extra.length) S.undo = []; // those slots no longer exist
+    // forget undo steps up to the last one that touched a dropped round, so Undo can't bring its pairs back
+    const gone = (key) => Number(key.split('-')[2]) > r;
+    const last = S.undo.findLastIndex((u) => u.changes.some(({ key }) => gone(key)));
+    S.undo = S.undo.slice(last + 1).map((u) => (u.sel && u.sel.c > r ? { ...u, sel: { ...u.sel, c: 1 } } : u));
   }
   S.settings.rounds = r;
   if (S.sel.c > r) S.sel = firstEmptyAt(S.sel.d) || firstEmpty() || { ...S.sel, c: 1 };

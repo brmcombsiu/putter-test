@@ -115,9 +115,7 @@ test('switching to fewer rounds drops the extra rounds only after asking', async
   assert.deepEqual(Object.keys(app.state.entries), ['0-20-1']);
 });
 
-test('Undo never brings back a pair from a round the test no longer has', {
-  todo: 'known bug: delete a round 5 pair, switch to 3 rounds, then Undo',
-}, async () => {
+test('Undo never brings back a pair from a round the test no longer has', async () => {
   const app = openApp();
   await app.log(0, 20, 5, 1, 1);
   openEditor(app, '0-20-5');
@@ -126,4 +124,21 @@ test('Undo never brings back a pair from a round the test no longer has', {
   await app.press('undoBtn');
   assert.deepEqual(Object.keys(app.state.entries), []);
   assert.ok(app.state.sel.c <= 3);
+});
+
+test('switching to fewer rounds keeps newer Undo steps that still make sense', async () => {
+  const app = openApp();
+  await app.log(0, 20, 1, 1, 1);
+  await app.log(0, 20, 5, 1, 1);
+  openEditor(app, '0-20-5');
+  await app.press('eDelete');
+  await app.select(1, 25, 5); // round 5 is selected while a round 1 pair is deleted
+  openEditor(app, '0-20-1');
+  await app.press('eDelete');
+  app.call('setRounds', 3);
+  await app.press('undoBtn');
+  assert.deepEqual(Object.keys(app.state.entries), ['0-20-1']);
+  assert.ok(app.state.sel.c <= 3);
+  await app.press('undoBtn');
+  assert.deepEqual(Object.keys(app.state.entries), ['0-20-1']);
 });
