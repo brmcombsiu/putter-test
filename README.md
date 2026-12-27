@@ -28,14 +28,14 @@ build-single.py        bundles everything into dist/putter-test.html
 **Maximized (full screen) mode:** the app opens maximized, with the header and tab bar hidden. The first tap also asks Chrome for real full screen, which hides the phone's status and navigation bars, and locks the rotation (sideways by default).
 - When the phone leaves full screen (the screen turns off, you switch apps or use the back gesture), the app stays maximized. Your next tap goes back to full screen and re-locks the rotation, and that same tap still counts (e.g. logging a putt). Chrome only allows full screen from a tap, so it can't come back on its own.
 - Tap **⤡** to get the header and tabs back, or **⤢** in the header to maximize again.
-- **Settings → Display:** *Start maximized*, *Screen rotation in full screen* (lock sideways, lock upright or don't lock), and which side the outcome buttons go on when sideways.
+- **Settings → Screen & display:** *Start maximized*, *Screen rotation in full screen* (lock sideways, lock upright or don't lock), and which side the outcome buttons go on when sideways.
 
 **Sideways (landscape) layout:** turn the phone sideways and the Entry screen splits in two. The four big outcome buttons and Spit-out/Note sit on one side (right by default, for your right thumb). On the other side are the slot map, disc/distance/round buttons, Undo and the 2 / 3 / 5 Rounds buttons.
-- When maximized, everything fits on one screen with no scrolling.
-- The timer, ⤡ and pop-up messages stay on the selector side, so they never cover the outcome buttons.
+- When maximized with up to 5 discs, everything fits on one screen on most phones. With 6 or more discs the disc buttons take two rows and the screen scrolls a little.
+- When maximized, the timer, ⤡ and pop-up messages stay on the selector side, so they never cover the outcome buttons.
 - With the header and tabs showing, the sideways screen is too short to fit everything, so it scrolls a little.
 
-**Session timer:** counts up the minutes and seconds since your first score in the current test. It **stops on the last putt** (shown as 🏁 with your finish time) and starts again if you undo or delete a pair. A new test starts again at 0:00. It turns green while **Keep screen from timing out** is running. Standings shows the time and your pace (seconds per pair), and each saved test lists how long it took.
+**Session timer:** counts up the minutes and seconds since your first score in the current test. It **stops on the last putt** (shown as 🏁 with your finish time) and starts again if you undo or delete a pair. A new test starts again at 0:00. It turns green while **Keep screen from timing out** is running. Standings shows the time and the average seconds per pair, and each saved test lists how long it took.
 
 **Test length (2 / 3 / 5 Rounds):** the buttons are next to Undo on the Entry screen and in **Settings → Test length**; each shows how many pairs that is.
 - Rounds = how many times each disc is thrown from each distance. More rounds = more reliable, fewer = faster.
@@ -45,9 +45,8 @@ build-single.py        bundles everything into dist/putter-test.html
 **Entry tab (the default screen)**
 - The line at the top shows your progress and running totals across all discs, e.g. "37/100 pairs · 68% made (50/74) · 1st 70%".
 - Choose the **disc**, **distance** and **round** (R1–R5) with the big buttons, or tap any cell in the slot map at the top to jump straight there.
-  - Map colors: light blue = both made, blue = 1st only, dark blue = 2nd only, gray = missed both, dark = empty. The yellow outline is the slot you're on.
 - Tap an outcome: **Both**, **1st Only**, **2nd Only** or **Miss Both**. The buttons have no point numbers, so there's nothing extra to read mid-session.
-- Optional: before you tap the outcome, turn on **Spit-out** or add a **Note** (the buttons below the outcome buttons). They attach to that one entry and then clear.
+- Optional: before you tap the outcome, turn on **Spit-out** or add a **Note** (the buttons below the outcome buttons). They are saved with that one entry and then clear.
 - **Auto-advance** (on by default) jumps to the next *empty* slot. The default order walks the distances: every disc at 20 ft, then 25, 30 and 35 ft, then round 2 starts back at 20 ft. **Settings → Entering putts** has a second order that stays at one distance for all its rounds before moving on.
 - **Random lead-off disc:** every round at every station starts with a randomly chosen disc. At each distance, each disc leads off once before any disc leads twice, and no disc leads two rounds in a row. After the lead-off disc, the order follows your disc list.
   - The line under the status shows the order (e.g. "25 ft, round 3 order: Focus → JK Aviar → …").
@@ -56,7 +55,7 @@ build-single.py        bundles everything into dist/putter-test.html
 - **Slot grid colours match the outcome buttons:** green = Both, blue = 1st Only, amber = 2nd Only, red = Miss Both (brighter versions of the button colours so small cells stay readable), with a legend under the grid. The entry log's point badges use the same colours. The selected slot has a white outline.
 - **Slot grid:** the current station (distance) is highlighted as a blue band down its whole column with a solid blue "ft" label, the current disc's name is marked ▸, and the exact slot has a white outline.
 - **Spit-out** belongs to the selected slot. On an empty slot, tap it before the outcome: it stays lit until you log that pair. On a logged pair it shows **Spit-out ✓** if the pair has one; tap it to add or remove the spit-out straight away (stats update, and Undo works). Changing a pair's outcome keeps its spit-out. A lit Spit-out is purple (so it never looks like an outcome button), and pairs with a spit-out get a small purple dot in the grid.
-- **Undo** reverses the last change (including edits and deletes from the log) and puts you back on that slot. Tapping an outcome on a slot that's already filled replaces it, and Undo restores the old entry.
+- **Undo** reverses the last change (including edits and deletes from the log) and puts you back on the slot you were on. It goes back up to 100 changes; changing the disc list, or dropping rounds that have putts in them, clears it. Tapping an outcome on a slot that's already filled replaces it, and Undo restores the old entry.
 - **Keep screen from timing out** (on by default) keeps the phone awake while the app is open.
   - It uses Chrome's Wake Lock, which **only works when the app is opened from a secure web address**, e.g. the GitHub Pages install below. It does not work for a file opened from Downloads.
   - Otherwise, for example in a file opened from Downloads, it plays a tiny silent looping video behind the timer as a fallback. Many current phones ignore this, so the screen may still sleep.
@@ -69,22 +68,22 @@ build-single.py        bundles everything into dist/putter-test.html
 - longest streak of makes in a row, and spit-outs
 - % made and 1st-putt % at each distance
 
-**Standings tab:** below your totals, discs ranked by total points (out of 60), with a card for each disc:
-- 20/25/30/35 ft splits
-- 1st-putt makes (out of 20), 1st-putt %, 2nd-putt makes, total %
-- a stacked bar chart of points by distance, a 1st-putt % chart (tap a bar for details), and a full table
+**Standings tab:** below your totals, discs ranked by total points (out of 24, 36 or 60 for 2, 3 or 5 rounds):
+- a card for each disc: 20/25/30/35 ft splits, 1st-putt makes (out of 8, 12 or 20), 1st-putt %, 2nd-putt makes, total %
+- **Is the leader really better?** for this test (see [Statistics](#statistics-trends))
+- a stacked bar chart of points by distance, a 1st-putt % chart (tap a bar in either for details), and a full table
 
 Ties are broken by 1st-putt makes, then the feel score (Feel tab), then fewer spit-outs. While a disc is only partly logged, its percentages are based on the entries logged so far.
 
-**Trends tab (all-time, across tests):** every test you save with **New test** adds to this:
-- **Your all-time totals (all discs):** % of every putt you've logged that went in, 1st/2nd-putt %, points %, by distance, number of tests, best test, latest test, and latest vs your average. The chart's **"My overall make %"** option plots your overall % test by test, and each saved test lists "You 68% made".
+**Trends tab (all-time, across tests):** every test you save with **Save to Trends & start new test** adds to this:
+- **Your all-time totals (all discs):** % of every putt you've logged that went in, 1st/2nd-putt %, points %, by distance, number of tests, best test, latest test, and latest vs your earlier tests. The **"My overall make %"** option in the *Score over time* chart plots your overall % test by test, and each saved test lists "You 68% made".
 - **Your consistency:** test-to-test swing (how much your make % changes between tests), round-to-round swing (within a test), warm-up / fatigue (round 1 vs your last round), distance drop-off (make % lost per 5 ft), plus both-made %, missed-both %, comeback % and your longest streak. Round-by-round and pair stats are saved for tests from v1.7 on.
 - **Charts:** your make % per test (overall and per distance), make % by round number, score over time per disc, how steady each disc is (average, typical range and best-to-worst), a disc × distance heat map, and finishing places (how often each disc came 1st, 2nd, 3rd, lower). Tap any chart for details.
-- **All-time standings:** for each disc, average score (out of 60), wins, average rank, best/worst, last-3 average, consistency (± pts between tests and ± % between rounds, lower = steadier), average feel, trend (points gained or lost per test), all-time 1st-putt %, and points % and 1st-putt % at each distance.
-- **Over-time chart:** one line per disc. Switch the metric between score, 1st-putt % or any single distance, and tap a test to see every disc's value.
+- **All-time standings:** for each disc, all-time score (out of 60) with its likely range, wins, average rank, best/worst, last-3 average, consistency (± pts between tests and ± % between rounds, lower = steadier), average feel, trend (points gained or lost per test), all-time 1st-putt %, and points % and 1st-putt % at each distance.
+- **Score over time:** one line per disc. Switch the metric between score, your overall make %, 1st-putt % or points % at any single distance, and tap a test to see every disc's value.
 - **Best at each distance:** the all-time leader at 20/25/30/35 ft, for points and for 1st putts.
 - **Saved tests:** tap one to see its results, rename it or delete it.
-- "Include current test" adds the unsaved test in progress. It's off by default because a half-finished test gets scaled up to 60 and can skew the numbers.
+- "Include current test" adds the unsaved test in progress. It's off by default because the per-test charts scale a half-finished test up to 60, which can look misleading.
 - Discs you've removed still show in Trends from the tests they were in.
 
 **Feel tab:** each disc is its own colour-coded card (tap to open or close), with Ratings and Details in separate boxes. Scores tell you which disc goes in most; feel tells you which one you'll trust in a league round.
@@ -98,44 +97,52 @@ Ties are broken by 1st-putt makes, then the feel score (Feel tab), then fewer sp
   1. Create a private repository, e.g. `putter-data`.
   2. Create a fine-grained token at github.com/settings/personal-access-tokens/new. Under *Only select repositories*, pick that repository. Give it **Contents: Read and write**.
   3. Paste the repository name and the token into the app and tap **Connect**.
-- **When it backs up:** a couple of minutes after you log putts (at most once every 2 minutes), straight away when a test finishes, when you start a new test, or when you leave the app. When there's no signal, it catches up once you're back online.
+- **When it backs up:** about 20 seconds after your last change (at most once every 2 minutes), and straight away when a test finishes, when you save a test and start a new one, or when you leave the app with changes not backed up yet. When there's no signal, it catches up once you're back online.
 - **What gets saved:** it writes one file, `putter-test-backup.json`. Each backup is a commit, so every earlier version stays in the repository's history.
-- **When it won't back up:** if nothing changed. It also never replaces the backup automatically with an empty phone, or with one that has fewer saved tests than the backup (e.g. after *Erase everything*). It pauses and asks instead: **Back up now** replaces the backup, **Restore from backup** loads it.
-- **New phone:** connect the same repository and the app offers to load the backup.
-- **Token:** it's stored only on the phone, in a separate storage key. It never goes in backups or JSON exports, and it can only reach the one repository. If it expires, the status turns red; make a new token and connect again.
+- **When it won't back up automatically:**
+  - Nothing changed since the last backup.
+  - The phone has no putts and no saved tests (e.g. straight after *Erase everything*). It skips the backup without a message.
+  - The phone has fewer saved tests than it last saw in the backup. It pauses and asks: **Back up now** replaces the backup, **Restore from backup** loads it.
+- **What it doesn't protect against:** the check only compares the *number of saved tests*, and uses the number this phone last saw, not what is in the repository now. So an automatic backup **can** replace a fuller one:
+  - when both have the same number of saved tests but the phone has fewer putts in the current test (e.g. after *Start over without saving*)
+  - when another phone has backed up to the same repository since. Use one repository per phone.
+
+  The replaced version isn't lost: it's in the file's history on GitHub. **Restore from backup** only loads the latest version, so to go back further, download the older file from GitHub and use **Import JSON**.
+- **New phone:** connect the same repository. The app offers to load the backup if the phone is empty or has fewer saved tests than the backup.
+- **Token:** it's stored only on the phone, in a separate storage key. It never goes in backups or JSON exports, and it can only reach the repository you picked when you made it. If it expires, the status turns red; make a new token and connect again.
 
 **Starting a new test:** when every slot is logged, a green **🏁 Test complete · Save to Trends & start new** button appears on the Entry screen. Any time, **Settings → This test** (the first card) has **Save to Trends & start new test** (you can name the test; an unfinished one is saved as *partial*) and **Start over without saving** (clears this test's putts and feel notes without adding it to Trends; saved tests stay).
 
-**Settings tab:** each section is its own card: This test, Discs, Test length, Entering putts (Auto-advance, its order, the entry log), Starting discs, Screen & display (Keep screen from timing out, full screen, rotation, sideways layout), Automatic backup, Export & import files, and Reset.
+**Settings tab:** each section is its own card: This test, Discs, Test length, Entering putts (Auto-advance, its order, the entry log), Starting discs, Screen & display (Keep screen from timing out, full screen, rotation, sideways layout), Automatic backup, Export & import files, and Reset. The version number and **Check for updates** are at the bottom.
 - **Discs in this test:** add a disc (name plus an optional short button label), remove one (✕), rename one (✎) or move one up or down (▲▼).
   - List order sets the throwing order after each round's random lead-off disc.
-  - Changes apply to the current test and carry over to new tests.
+  - Changes apply to the current test and carry over to new tests. Adding, removing or moving a disc also draws new random starting discs.
   - Removing a disc deletes its entries from the *current* test only; saved tests keep it.
   - Renaming a disc also renames it in saved history, so Trends keeps treating it as the same disc.
 - **Entry log:** opens the log (‹ Settings takes you back).
   - Filter by disc or distance, and sort by newest or by slot.
   - Tap any entry to change its slot, either putt, spit-out or note, or to delete it.
-- **Export CSV** has the columns `Cycle, Putter Mold, Distance (ft), 1st Putt, 2nd Putt, Pair Points, Notes`. 1st/2nd Putt are `1` (make) or `0` (miss), and "Cycle" is the round number.
-- **Export JSON** saves a full backup: the current test, feel notes, disc list and all saved history. **Import JSON** restores one. Backups from earlier versions still import.
-- **Export history CSV**: one row per disc per saved test (rank, total, distance splits, 1st/2nd makes, spit-outs, ratings, notes).
+- **Export CSV** has the columns `Cycle, Putter Mold, Distance (ft), 1st Putt, 2nd Putt, Pair Points, Notes`. 1st/2nd Putt are `1` (make) or `0` (miss), and "Cycle" is the round number. Spit-outs are listed in Notes. It covers the current test only.
+- **Export JSON** saves a full backup: the current test, feel notes, disc list, settings and all saved history. **Import JSON** replaces everything on the phone with one (it asks first). Backups from earlier versions still import.
+- **Export history CSV**: one row per disc per saved test, plus the current test if it has putts (rank, total, distance splits, 1st/2nd makes, spit-outs, ratings, notes).
 - **This test** (top of Settings): **Save to Trends & start new test** (name it, e.g. "Jan league night"; unfinished tests are saved as *partial*) or **Start over without saving**.
 - **Reset** (bottom of Settings):
-  - **Erase everything** wipes the current test *and* all history. You have to type `ERASE`. Your disc list and settings stay.
+  - **Erase everything** wipes the current test *and* all history. You have to type `ERASE`. Your disc list, settings and backup connection stay.
 - On Android, the exports open the share sheet, so you can send the file straight to Drive, Gmail or Sheets. If sharing isn't available, the file goes to Downloads.
 
-> Data lives only in this browser on this phone. Export a JSON backup after each session. Clearing Chrome's site data or uninstalling the app erases it.
+> Unless you set up Automatic backup, data lives only in this browser on this phone, so export a JSON backup after each session. Clearing Chrome's site data or uninstalling the app erases it.
 
 ### Statistics (Trends)
 
-- **When do you putt best?** Your make % by time of day (morning, afternoon, evening, late night), by hour, and by day of the week. Each figure is **adjusted for distance**: a time when you happened to putt more from 35 ft isn't marked down for it. The verdict only calls a time "a clear difference" when the gap is too big to be chance *and* the putts come from at least two different days, so one good evening can't crown "evenings". Faded boxes and bars are single-day or small samples.
-- **Is the leader really better?** For the top disc against each other disc: how sure you can be (%) that it truly putts better rather than just being luckier so far, and roughly how many more full tests would settle it. The Standings tab shows the same for the current test, once every disc has 10+ pairs.
-- **All-time scores** (out of 60) count every putt once, with each distance weighted equally, so a short partial test weighs less than a full one. Each score shows a *likely* range that narrows as you log more. Best, worst, wins, places, consistency and the per-test trend only use tests that are at least half finished. Trend needs 3+ tests.
+- **When do you putt best?** Your make % by time of day (morning, afternoon, evening, late night), by hour, and by day of the week. Each figure is **adjusted for distance**: a time when you happened to putt more from 35 ft isn't marked down for it. The verdict only calls a time "a clear difference" when the gap is too big to be chance *and* there are at least 40 putts from at least two different days, so one good evening can't crown "evenings". Faded boxes and bars are single-day or small samples.
+- **Is the leader really better?** For the top disc against each other disc: how sure you can be (%) that it truly putts better rather than just being luckier so far, and roughly how many more full tests would settle it. The Standings tab shows the same for the current test. Both need 10+ pairs for every disc that has been thrown, so Standings can't show it in a 2-round test (8 pairs per disc).
+- **All-time scores** (out of 60) count every putt once, with each distance weighted equally, so a short partial test weighs less than a full one. Each score shows a *likely* range that narrows as you log more. Best, worst, last 3, wins, places, consistency between tests and the per-test trend only use tests that are at least half finished (or all tests, if none is). Trend needs 3+ tests.
 - **Your stats** include:
   - swings with a "luck alone" baseline (how much you'd vary even if your putting never changed)
   - warm-up/fatigue and latest-vs-earlier, each flagged when the change could be chance
   - distance drop-off across all four distances
   - **Momentum**: 1st-putt % after a make vs after a miss, compared within the same test so a good day doesn't look like momentum
-- From v1.14 every saved test also stores its individual pairs (about 3 KB per test), so time-of-day and momentum are exact for new tests. Older tests count at the middle of the test.
+- From v1.14 every saved test also stores its individual pairs (about 3 KB per test), so time of day is exact for new tests. Older tests count at the middle of the test for time of day, and are left out of Momentum.
 
 
 ## Run locally (computer)
@@ -143,7 +150,7 @@ Ties are broken by 1st-putt makes, then the feel score (Feel tab), then fewer sp
 You need any static file server. The service worker won't run from `file://`.
 
 ```bash
-cd putting-test
+cd putter-test
 python3 -m http.server 8080
 # or: npx serve .
 ```
@@ -152,16 +159,16 @@ Open http://localhost:8080. For a phone-sized view, use Chrome DevTools → devi
 
 ## Quickest: single file on the phone (no hosting)
 
-`dist/putter-test.html` is the whole app in one file. Rebuild it after any change with `python3 build-single.py`.
-1. Download it to the phone.
+`dist/putter-test.html` is the whole app in one file. It isn't stored in this repository: make it with `python3 build-single.py`, and again after any change.
+1. Copy it to the phone.
 2. Open it from **Files → Downloads** and choose **Chrome**.
 3. It works without signal, because the file itself is on the phone.
 
 Limits:
-- It isn't an installed app (no home-screen icon or service worker). Bookmark it or leave the tab open.
+- It isn't an installed app (no home-screen icon, service worker or **Check for updates**). Bookmark it or leave the tab open.
 - **Chrome won't let a downloaded file keep the screen awake.** For that, use Option A below.
 - Some Android file viewers won't let a page opened from Downloads keep data. If the yellow **"can't save data"** banner appears, keep the page open during the session, then **Export JSON** before closing and **Import JSON** next time.
-- For a real installed app with guaranteed saving, use one of the options below.
+- For a real installed app with more reliable saving, use one of the options below.
 
 ## Install on Android (Chrome → Add to Home screen)
 
@@ -169,9 +176,9 @@ Chrome only installs a PWA and runs its service worker over **HTTPS** (or `local
 
 ### Option A: GitHub Pages (recommended, free, permanent)
 
-This repository is already published at **https://brmcombsiu.github.io/putter-test/**. Any push to `main` updates it within a few minutes (bump `CACHE` in `sw.js` and `APP_VERSION` in `app.js`). Phones pick up the new version the next time the app opens or comes back to the screen with signal: it reloads itself once. **Settings → Check for updates** (bottom of Settings) forces it. The steps below are for setting it up from scratch.
+This repository is already published at **https://brmcombsiu.github.io/putter-test/**. Any push to `main` updates it within a few minutes (see [Updating the app later](#updating-the-app-later)). Phones pick up the new version the next time the app opens or comes back to the screen with signal: it reloads itself once. **Settings → Check for updates** (bottom of Settings) forces it. The steps below are for setting it up from scratch.
 
-This is the version that reliably keeps the screen on. Installed from the home screen it also opens straight into full screen (`"display": "fullscreen"` in the manifest) and can rotate freely.
+This is the version that reliably keeps the screen on. Installed from the home screen it also opens straight into full screen (`"display": "fullscreen"` in the manifest). It locks sideways by default; change that in **Settings → Screen & display**.
 
 1. Create a GitHub repo and push the contents of this folder to it, so `index.html` is at the repo root.
 2. Go to repo **Settings → Pages → Build and deployment → Deploy from a branch**, choose `main` / `(root)`, and save.
@@ -192,12 +199,14 @@ All paths are relative, so it works from a `/<repo>/` subpath. Netlify, Cloudfla
 > Opening `http://192.168.x.x:8080` over Wi-Fi loads the page, but it is **not** a secure context. The service worker and install won't work, so offline use isn't guaranteed.
 
 ### Updating the app later
-When you change any file, bump `CACHE` in `sw.js` (for example `putter-test-v2`) and redeploy. The phone picks up the new version the next time you open the app with signal: close it fully and reopen it. Your data stays, because it's stored separately from the cached files.
+When you change any app file, bump both `CACHE` in `sw.js` (e.g. `putter-test-1.15.1`) and `APP_VERSION` in `app.js` (e.g. `1.15.1`), then redeploy. The two numbers must match, because **Check for updates** compares them. The phone picks up the new version the next time you open the app with signal, or come back to it, and reloads itself once. Your data stays, because it's stored separately from the cached files.
 
 ### Wrapping as a real APK (optional, later)
 If you ever want a Play-style APK, the same folder can be wrapped with [Bubblewrap](https://github.com/GoogleChromeLabs/bubblewrap) (Trusted Web Activity) or Capacitor once it's hosted over HTTPS. You don't need either to use it day-to-day.
 
 ## Data format (JSON backup)
+
+Shortened: a real backup also has a few bookkeeping fields, more settings, and per-round and feel results for each saved test.
 
 ```json
 {
@@ -213,7 +222,7 @@ If you ever want a Play-style APK, the same folder can be wrapped with [Bubblewr
   "history": [
     { "id": "…", "label": "Jan league night", "start": 1766200000000, "end": 1766203600000, "n": 100, "rounds": 5, "slots": 100,
       "molds": [ { "name": "JK Pro Aviar", "short": "JK Aviar", "rank": 1, "total": 48, "n": 20,
-                   "first": 16, "second": 12, "byDist": {"20": 15, "25": 13, "30": 11, "35": 9},
+                   "first": 16, "second": 16, "byDist": {"20": 15, "25": 13, "30": 11, "35": 9},
                    "nByDist": {"20": 5, "…": 5}, "firstByDist": {"20": 5, "…": 4},
                    "spits": 1, "clean": 4, "matched": "Y", "notes": "" } ],
       "pairs": [ [0, 0, 0, 1, 3], [24, 1, 0, 1, 1], "…" ] }
@@ -225,4 +234,5 @@ If you ever want a Play-style APK, the same folder can be wrapped with [Bubblewr
 - Each entry's key is `m-d-c`, so every slot holds at most one entry.
 - A saved test's `pairs` (v1.14+) lists every pair in order: `[seconds after the first putt, disc index in that test's molds, distance index (0 = 20 ft), round, bits]`, where bits are 1 = 1st putt made, 2 = 2nd putt made, 4 = spit-out.
 - `starts[d][c-1]` is the disc that leads off that round at that distance.
-- History records store per-disc totals, not individual putts.
+- `feel[].clean` is the **Release** rating.
+- Saved tests store per-disc totals as well as `pairs`. In tests saved before v1.14 there are only totals, and `pairs` is `null`.
