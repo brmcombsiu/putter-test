@@ -1974,7 +1974,7 @@ const BK_QUIET = 20 * 1000;     // ...and only after 20 s without changes
 const bk = {
   // sha: the version of the backup file this phone last wrote or loaded (null = never)
   // phone: random id, so a phone can tell its own backups from another phone's
-  // gone: saved tests deleted on this phone { id: pairs }, so merging doesn't bring them back
+  // gone: saved tests deleted on this phone { versionId: 1 }, so merging doesn't bring them back
   // clash: the backup version whose current test disagrees with this phone's
   cfg: { repo: '', token: '', on: true, sha: null, last: 0, err: '', remoteTests: 0, paused: '', phone: '', gone: {}, clash: '' },
   timer: null, busy: false, dirty: false,
@@ -1984,7 +1984,7 @@ const bkReady = () => !!(bk.cfg.repo && bk.cfg.token);
 const saveBk = () => { try { localStorage.setItem(BK_KEY, JSON.stringify(bk.cfg)); } catch (_) { /* storage off */ } };
 if (!bk.cfg.phone) { bk.cfg.phone = Math.random().toString(36).slice(2, 12); if (bkReady()) saveBk(); }
 function noteDeleted(tests) {
-  for (const h of tests) bk.cfg.gone[h.id] = h.n;
+  for (const h of tests) bk.cfg.gone[versionId(h)] = 1;
   saveBk();
 }
 function fingerprint(str) {
@@ -2061,6 +2061,9 @@ const hasPairs = (h) => !!(h.pairs && h.pairs.length);
 const testSlots = (h, usePairs) => (usePairs
   ? h.pairs.map((q) => `${q[1]}-${q[2]}-${q[3]}-${q[4] & 3}`)
   : h.molds.map((m, i) => `${i}:${m.total}:${m.n}:${m.first}`));
+// Two phones can hold different versions of one test: the second is stored as "id~fingerprint".
+const root = (id) => id.split('~')[0];
+const versionId = (h) => `${root(h.id)}~${fingerprint(testSlots(h, hasPairs(h)).join())}`;
 function within(a, b) {
   const usePairs = hasPairs(a) && hasPairs(b);
   const set = new Set(testSlots(b, usePairs));
@@ -2077,8 +2080,7 @@ function summarizeState(st, label) {
 // Returns true if anything was added.
 function mergeTest(rec, from) {
   if (rec.live === bk.cfg.phone) return false;       // a copy of this phone's own test: ours is the real one
-  if (bk.cfg.gone[rec.id] >= rec.n) return false;    // deleted here on purpose
-  const root = (id) => id.split('~')[0];             // "~" marks a second version of the same test
+  if (bk.cfg.gone[versionId(rec)]) return false;    // deleted here on purpose
   const sameTest = S.history.filter((h) => root(h.id) === root(rec.id));
   if (root(rec.id) === root(S.testId) && within(rec, summarizeCurrent(''))) return false;
   if (sameTest.some((h) => within(rec, h) && (rec.live || !h.live))) return false;
@@ -2088,7 +2090,7 @@ function mergeTest(rec, from) {
     || (!rec.live && sameTest.find((h) => h.live && (h.id === rec.id || within(h, rec))));
   if (old) S.history.splice(S.history.indexOf(old), 1);
   const taken = rec.id === S.testId || S.history.some((h) => h.id === rec.id);
-  S.history.push(taken ? { ...rec, id: `${root(rec.id)}~${fingerprint(testSlots(rec, hasPairs(rec)).join())}` } : rec);
+  S.history.push(taken ? { ...rec, id: versionId(rec) } : rec);
   S.history.sort((a, b) => a.start - b.start);
   return true;
 }
@@ -2256,7 +2258,7 @@ function applyRemote(data) {
   // nothing logged in it yet: make it this phone's own test, not one shared with the other phone
   if (!Object.keys(next.entries).length) next.testId = defaultState().testId;
   S = next;
-  for (const h of S.history) { delete bk.cfg.gone[h.id]; if (h.live === bk.cfg.phone) delete h.live; }
+  for (const h of S.history) { delete bk.cfg.gone[versionId(h)]; if (h.live === bk.cfg.phone) delete h.live; }
   bk.cfg.clash = '';
   bk.cfg.hash = dataHash(); // identical to the backup: no need to write it straight back
   bk.cfg.last = Date.parse(data.exported) || Date.now();
