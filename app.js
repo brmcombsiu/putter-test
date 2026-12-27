@@ -5,7 +5,7 @@
    (default: 5 discs = 100 pairs). Data lives in localStorage.
    ========================================================= */
 
-const APP_VERSION = '1.15.0'; // keep in step with CACHE in sw.js
+const APP_VERSION = '1.16.0'; // keep in step with CACHE in sw.js
 const DEFAULT_MOLDS = [
   { name: 'JK Pro Aviar',        short: 'JK Aviar' },
   { name: 'KC Pro Aviar',        short: 'KC Aviar' },
@@ -210,6 +210,7 @@ function cleanSession(h) {
         && DISTS[Number(q[2])] !== undefined && Number(q[1]) >= 0 && Number(q[1]) < molds.length)
         .map((q) => q.slice(0, 5).map(Number))
       : null,
+    ...(h.live ? { live: String(h.live) } : {}), // copy of a test still in progress on that phone
   };
 }
 
@@ -328,6 +329,10 @@ function save() {
   const urgent = justFinished;
   justFinished = false;
   if (typeof backupSoon === 'function') backupSoon(urgent); // off-phone copy (if set up)
+  store();
+}
+
+function store() {
   if (!STORAGE_OK) return; // banner explains; data stays in memory
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify(S));
@@ -1473,6 +1478,7 @@ function setupTrends() {
     } else {
       if (!confirm(`Delete "${h.label || fmtDate(h.start)}" from history? This can't be undone.`)) return;
       S.history.splice(i, 1);
+      noteDeleted([h]);
       toast('Test removed from history');
     }
     save();
@@ -1966,19 +1972,31 @@ const BK_FILE = 'putter-test-backup.json';
 const BK_GAP = 2 * 60 * 1000;   // at most one automatic backup every 2 minutes while logging
 const BK_QUIET = 20 * 1000;     // ...and only after 20 s without changes
 const bk = {
-  cfg: { repo: '', token: '', on: true, sha: null, last: 0, err: '', remoteTests: 0, paused: '' },
+  // sha: the version of the backup file this phone last wrote or loaded (null = never)
+  // phone: random id, so a phone can tell its own backups from another phone's
+  // gone: saved tests deleted on this phone { versionId: 1 }, so merging doesn't bring them back
+  // clash: the backup version whose current test disagrees with this phone's
+  cfg: { repo: '', token: '', on: true, sha: null, last: 0, err: '', remoteTests: 0, paused: '', phone: '', gone: {}, clash: '' },
   timer: null, busy: false, dirty: false,
 };
 try { Object.assign(bk.cfg, JSON.parse(localStorage.getItem(BK_KEY) || '{}')); } catch (_) { /* keep defaults */ }
 const bkReady = () => !!(bk.cfg.repo && bk.cfg.token);
 const saveBk = () => { try { localStorage.setItem(BK_KEY, JSON.stringify(bk.cfg)); } catch (_) { /* storage off */ } };
+if (!bk.cfg.phone) { bk.cfg.phone = Math.random().toString(36).slice(2, 12); if (bkReady()) saveBk(); }
+function noteDeleted(tests) {
+  for (const h of tests) bk.cfg.gone[versionId(h)] = 1;
+  saveBk();
+}
+function fingerprint(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36);
+}
 // Fingerprint of the data worth backing up (ignores which slot is selected and the undo list).
 function dataHash() {
   const { undo: _u, sel: _s, ...d } = S;
   const str = JSON.stringify(d);
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return (h >>> 0).toString(36) + ':' + str.length;
+  return fingerprint(str) + ':' + str.length;
 }
 const hasData = (st) => Object.keys(st.entries || {}).length > 0 || (st.history || []).length > 0;
 
@@ -2026,53 +2044,179 @@ async function readRemote() {
     if (!raw.ok) throw new Error(ghError(raw.status, 'read this repository'));
     text = await raw.text();
   }
-  return { data: JSON.parse(text), sha: meta.sha };
+  let data = null;
+  try { data = JSON.parse(text); } catch (_) { /* handled below */ }
+  if (!data || typeof data.entries !== 'object' || !data.entries) {
+    throw new Error(`GitHub has a backup file this app can't read. Delete or rename ${BK_FILE} in the repository to start a fresh one.`);
+  }
+  return { data, sha: meta.sha };
+}
+
+/* Merging: used when the backup file holds something this phone hasn't seen (another phone
+   has backed up since). Whatever is missing here is added to this phone, and then the
+   combined data is written, so neither phone's putts are dropped. */
+
+// Is every pair of saved test a also in b? (Tests saved before v1.14 only have totals.)
+const hasPairs = (h) => !!(h.pairs && h.pairs.length);
+const testSlots = (h, usePairs) => (usePairs
+  ? h.pairs.map((q) => `${q[1]}-${q[2]}-${q[3]}-${q[4] & 3}`)
+  : h.molds.map((m, i) => `${i}:${m.total}:${m.n}:${m.first}`));
+// Two phones can hold different versions of one test: the second is stored as "id~fingerprint".
+const root = (id) => id.split('~')[0];
+const versionId = (h) => `${root(h.id)}~${fingerprint(testSlots(h, hasPairs(h)).join())}`;
+function within(a, b) {
+  const usePairs = hasPairs(a) && hasPairs(b);
+  const set = new Set(testSlots(b, usePairs));
+  return testSlots(a, usePairs).every((v) => set.has(v));
+}
+
+function summarizeState(st, label) {
+  const mine = S;
+  S = st;
+  try { return summarizeCurrent(label); } finally { S = mine; }
+}
+
+// Add one test from the backup to this phone's saved tests. from = phone that wrote the backup.
+// Returns true if anything was added.
+function mergeTest(rec, from) {
+  if (rec.live === bk.cfg.phone) return false;       // a copy of this phone's own test: ours is the real one
+  if (bk.cfg.gone[versionId(rec)]) return false;    // deleted here on purpose
+  const sameTest = S.history.filter((h) => root(h.id) === root(rec.id));
+  if (root(rec.id) === root(S.testId) && within(rec, summarizeCurrent(''))) return false;
+  if (sameTest.some((h) => within(rec, h) && (rec.live || !h.live))) return false;
+  if (rec.live && rec.live !== from && sameTest.length) return false; // second-hand copy, maybe outdated
+  // a newer version of a test that was still in progress takes the place of the earlier copy
+  const old = sameTest.find((h) => h.live && h.live === from)
+    || (!rec.live && sameTest.find((h) => h.live && (h.id === rec.id || within(h, rec))));
+  if (old) S.history.splice(S.history.indexOf(old), 1);
+  const taken = rec.id === S.testId || S.history.some((h) => h.id === rec.id);
+  S.history.push(taken ? { ...rec, id: versionId(rec) } : rec);
+  S.history.sort((a, b) => a.start - b.start);
+  return true;
+}
+
+// Add everything in the backup that this phone doesn't have. Returns how many pairs of the
+// current test can't be combined (same slot, different result), or 0.
+function mergeRemote(data) {
+  const from = String(data.phone || '?');
+  const theirs = normalize(data, false);
+  const list = Object.values(theirs.entries);
+  if (!data.testId && list.length) theirs.testId = 't' + Math.min(...list.map((e) => e.ts));
+  let tests = 0, pairs = 0, clash = 0;
+  for (const rec of theirs.history) if (mergeTest(rec, from)) tests++;
+  if (list.length && theirs.testId !== S.testId) {
+    // the other phone is in the middle of a different test: keep it as a partial saved test
+    const rec = summarizeState(theirs, `${fmtDate(Math.min(...list.map((e) => e.ts)))} (other phone)`);
+    if (mergeTest({ ...rec, live: from }, from)) tests++;
+  } else if (list.length) {
+    // both phones are in the same test (one loaded the other's backup): fill in the gaps
+    const sameDiscs = theirs.molds.length === S.molds.length && theirs.molds.every((m, i) => m.name === S.molds[i].name);
+    for (const e of list) {
+      const key = slotKey(e.m, e.d, e.c);
+      const mine = S.entries[key];
+      if (!sameDiscs || e.c > rounds() || (mine && (mine.p1 !== e.p1 || mine.p2 !== e.p2))) clash++;
+      else if (!mine) { S.entries[key] = e; pairs++; }
+      else { mine.spit = mine.spit || e.spit; mine.note = mine.note || e.note; }
+    }
+    if (sameDiscs) {
+      theirs.feel.forEach((f, i) => {
+        for (const k of Object.keys(f)) {
+          const v = S.feel[i][k];
+          if (!v || (Array.isArray(v) && !v.length)) S.feel[i][k] = f[k];
+        }
+      });
+    }
+  }
+  syncFinished();
+  justFinished = false; // the last putt wasn't tapped here
+  store();
+  renderAll();
+  if (tests || pairs) {
+    toast(`Added from your other phone: ${[tests && `${tests} test${tests === 1 ? '' : 's'}`, pairs && `${pairs} pair${pairs === 1 ? '' : 's'}`].filter(Boolean).join(', ')}`);
+  }
+  return clash;
+}
+
+// Reason not to back up automatically, or ''.
+function fewerTests() {
+  return hasData(S) && S.history.length < bk.cfg.remoteTests
+    ? `This phone has fewer saved tests (${S.history.length}) than the backup (${bk.cfg.remoteTests}).` : '';
+}
+
+function pauseBackup(why, clash = '') {
+  if (!bk.cfg.paused) toast('⏸ Automatic backup paused');
+  bk.cfg.paused = why;
+  bk.cfg.clash = clash;
+  saveBk();
+  renderBackup();
+  return false;
 }
 
 function backupSoon(urgent) {
   if (!bkReady() || !bk.cfg.on) return;
   bk.dirty = true;
   clearTimeout(bk.timer);
+  const why = fewerTests();
+  if (why) { pauseBackup(why); return; } // say so straight away, not at the next backup
   const wait = urgent ? 0 : Math.max(BK_QUIET, bk.cfg.last + BK_GAP - Date.now());
   bk.timer = setTimeout(() => backupNow(false), wait);
 }
 
-// Write the backup. Automatic runs refuse anything that could wipe a better backup.
+// Write the backup. GitHub refuses the write if the file isn't the version this phone last
+// saw; then whatever is new in it is merged into this phone first. Automatic runs also
+// refuse to replace a backup that has more saved tests.
 async function backupNow(manual) {
   if (!bkReady()) return false;
   if (!manual && !bk.cfg.on) return false;
   if (!navigator.onLine) { bk.cfg.err = ''; renderBackup('offline'); return false; }
   if (!manual) {
     if (!hasData(S)) { bk.dirty = false; renderBackup(); return false; } // never replace a backup with nothing
-    let why = '';
-    if (S.history.length < bk.cfg.remoteTests) why = `This phone has fewer saved tests (${S.history.length}) than the backup (${bk.cfg.remoteTests}).`;
-    if (why) { bk.cfg.paused = why; saveBk(); renderBackup(); return false; }
+    const why = fewerTests();
+    if (why) return pauseBackup(why);
   }
-  const hash = dataHash();
-  if (!manual && hash === bk.cfg.hash && !bk.cfg.err) { bk.dirty = false; renderBackup(); return true; } // nothing new
+  if (!manual && dataHash() === bk.cfg.hash && !bk.cfg.err) { bk.dirty = false; renderBackup(); return true; } // nothing new
   if (bk.busy) { bk.dirty = true; return false; }
   bk.busy = true;
   bk.dirty = false;
   renderBackup('saving');
-  const body = (sha) => JSON.stringify({
-    message: `Backup: ${Object.keys(S.entries).length}/${totalSlots()} pairs, ${S.history.length} saved test${S.history.length === 1 ? '' : 's'}`,
-    content: toB64(JSON.stringify(backupData(), null, 1)),
-    ...(sha ? { sha } : {}),
-  });
   try {
-    let res = await ghFetch(`/contents/${BK_FILE}`, { method: 'PUT', body: body(bk.cfg.sha) });
-    if (res.status === 409 || res.status === 422 || (res.status === 404 && bk.cfg.sha)) {
-      // our idea of the file's version is out of date: look it up and try once more
-      const cur = await ghFetch(`/contents/${BK_FILE}`);
-      bk.cfg.sha = cur.ok ? (await cur.json()).sha : null;
-      res = await ghFetch(`/contents/${BK_FILE}`, { method: 'PUT', body: body(bk.cfg.sha) });
+    let res, hash, tests;
+    for (let tries = 0; ; tries++) {
+      hash = dataHash();
+      tests = S.history.length;
+      res = await ghFetch(`/contents/${BK_FILE}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          message: `Backup: ${Object.keys(S.entries).length}/${totalSlots()} pairs, ${tests} saved test${tests === 1 ? '' : 's'}`,
+          content: toB64(JSON.stringify({ ...backupData(), phone: bk.cfg.phone }, null, 1)),
+          ...(bk.cfg.sha ? { sha: bk.cfg.sha } : {}),
+        }),
+      });
+      const outdated = res.status === 409 || res.status === 422 || (res.status === 404 && bk.cfg.sha);
+      if (!outdated || tries === 3) break;
+      const remote = await readRemote();
+      if (!remote) { bk.cfg.sha = null; continue; } // the file was deleted: write a new one
+      // written by this phone, but the reply got lost (weak signal): nothing new in there
+      const own = remote.data.phone === bk.cfg.phone && bk.cfg.sha;
+      if (own) {
+        bk.cfg.remoteTests = (remote.data.history || []).length;
+        const why = fewerTests();
+        if (!manual && why) { bk.cfg.sha = remote.sha; return pauseBackup(why); }
+      } else {
+        const clash = mergeRemote(remote.data);
+        if (clash && !(manual && bk.cfg.clash === remote.sha)) {
+          return pauseBackup(`${clash} pair${clash === 1 ? '' : 's'} in this test ${clash === 1 ? 'is' : 'are'} different on your other phone.`, remote.sha);
+        }
+      }
+      bk.cfg.sha = remote.sha;
     }
     if (!res.ok) throw new Error(ghError(res.status, 'save to this repository'));
     bk.cfg.sha = (await res.json()).content.sha;
     bk.cfg.last = Date.now();
     bk.cfg.err = '';
     bk.cfg.paused = '';
-    bk.cfg.remoteTests = S.history.length;
+    bk.cfg.clash = '';
+    bk.cfg.remoteTests = tests;
     bk.cfg.hash = hash;
     saveBk();
     return true;
@@ -2091,11 +2235,31 @@ async function backupNow(manual) {
   }
 }
 
+// "Back up now" in Settings and "Resume" on the Entry screen.
+async function resumeBackup() {
+  if (!navigator.onLine) { toast('No signal: try again when you\u2019re online'); return; }
+  if (bk.busy) { toast('Backing up now, try again in a moment'); return; }
+  if (!hasData(S) && !confirm('This phone has no data. Replace the backup with an empty one?')) return;
+  if (bk.cfg.paused) {
+    const next = bk.cfg.clash
+      ? 'Resume and keep this phone\u2019s version of this test in the backup?'
+      : bk.cfg.sha
+        ? 'Resume and make the backup match this phone? Tests you deleted here are removed from the backup too.'
+        : 'Resume and combine them? The backup\u2019s tests are added to this phone, and this phone\u2019s to the backup.';
+    if (!confirm(`Automatic backup is paused.\n${bk.cfg.paused}\n\n${next}\n\nOlder versions stay in the repository's history on GitHub. To load the backup onto this phone instead, use Settings → Restore from backup.`)) return;
+  }
+  if (await backupNow(true)) toast('Backed up ✓');
+}
+
 function applyRemote(data) {
   const next = normalize(data, false);
   next.settings = { ...next.settings, keepAwake: S.settings.keepAwake, seenVersion: S.settings.seenVersion,
     autoMax: S.settings.autoMax, orient: S.settings.orient, hand: S.settings.hand };
+  // nothing logged in it yet: make it this phone's own test, not one shared with the other phone
+  if (!Object.keys(next.entries).length) next.testId = defaultState().testId;
   S = next;
+  for (const h of S.history) { delete bk.cfg.gone[versionId(h)]; if (h.live === bk.cfg.phone) delete h.live; }
+  bk.cfg.clash = '';
   bk.cfg.hash = dataHash(); // identical to the backup: no need to write it straight back
   bk.cfg.last = Date.parse(data.exported) || Date.now();
   saveBk();
@@ -2110,7 +2274,7 @@ async function connectBackup() {
   const token = $('bkToken').value.trim() || bk.cfg.token;
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) { alert('Enter the repository as owner/name, e.g. yourname/putter-data'); return; }
   if (!token) { alert('Paste your GitHub token first.'); return; }
-  Object.assign(bk.cfg, { repo, token, sha: null, err: '', paused: '', on: true, remoteTests: 0, hash: '' });
+  Object.assign(bk.cfg, { repo, token, sha: null, err: '', paused: '', on: true, remoteTests: 0, hash: '', gone: {}, clash: '' });
   saveBk();
   renderBackup('saving');
   try {
@@ -2122,11 +2286,12 @@ async function connectBackup() {
     }
     const remote = await readRemote();
     if (remote) {
-      bk.cfg.sha = remote.sha;
+      // sha stays empty unless the backup is loaded, so the first backup merges instead of replacing
       bk.cfg.remoteTests = (remote.data.history || []).length;
       const when = remote.data.exported ? new Date(remote.data.exported).toLocaleString() : 'unknown date';
       if (hasData(remote.data) && (!hasData(S) || bk.cfg.remoteTests > S.history.length)) {
         if (confirm(`Found a backup from ${when}\n(${describe(remote.data)}).\n\nLoad it onto this phone? This replaces what's on the phone now (${describe(S)}).`)) {
+          bk.cfg.sha = remote.sha;
           applyRemote(remote.data);
           toast('Backup loaded ✓');
         }
@@ -2186,28 +2351,28 @@ function renderBackup(state) {
   if (!ready) { msg = 'Not set up. Your data is only on this phone.'; cls = 'warn'; }
   else if (state === 'saving' || bk.busy) msg = `⏳ Saving to ${esc(bk.cfg.repo)}…`;
   else if (bk.cfg.err) { msg = `⚠ ${esc(bk.cfg.err)}`; cls = 'bad'; }
-  else if (bk.cfg.paused) { msg = `⏸ Paused. ${esc(bk.cfg.paused)} Tap <b>Back up now</b> to replace the backup, or <b>Restore</b> to load it.`; cls = 'warn'; }
+  else if (bk.cfg.paused) { msg = `⏸ Paused. ${esc(bk.cfg.paused)} Tap <b>Back up now</b> to resume, or <b>Restore from backup</b> to load the backup onto this phone instead.`; cls = 'warn'; }
   else if (!bk.cfg.on) { msg = `Automatic backup is off. Last backup ${bk.cfg.last ? ago(bk.cfg.last) : 'never'}.`; cls = 'warn'; }
   else if (!hasData(S) && !bk.cfg.last) msg = `✓ Connected to <b>${esc(bk.cfg.repo)}</b>. Backups start after your first putt.`;
   else if (state === 'offline' || (!navigator.onLine && bk.dirty)) msg = `No signal: will back up when you're online. Last backup ${bk.cfg.last ? ago(bk.cfg.last) : 'never'}.`;
   else msg = `✓ Backed up ${bk.cfg.last ? ago(bk.cfg.last) : '—'} to <b>${esc(bk.cfg.repo)}</b>${bk.dirty ? ' · newer changes will follow shortly' : ''}`;
   el.innerHTML = msg;
   el.className = 'bk-status ' + cls;
+  // the same news on the Entry screen, where the putts are logged
+  $('bkPause').hidden = !(ready && bk.cfg.on && bk.cfg.paused);
+  $('bkPauseWhy').textContent = bk.cfg.paused;
   if (typeof updateStorageNote === 'function' && ready !== bk.wasReady) { bk.wasReady = ready; updateStorageNote(); }
 }
 
 function setupBackup() {
   $('bkConnect').addEventListener('click', connectBackup);
-  $('bkNow').addEventListener('click', async () => {
-    if (!hasData(S) && !confirm('This phone has no data. Replace the backup with an empty one?')) return;
-    if (bk.cfg.paused && !confirm(`${bk.cfg.paused}\n\nReplace the backup with what's on this phone? (Older versions stay in the repository's history.)`)) return;
-    if (await backupNow(true)) toast('Backed up ✓');
-  });
+  $('bkNow').addEventListener('click', resumeBackup);
+  $('bkResume').addEventListener('click', resumeBackup);
   $('bkRestore').addEventListener('click', restoreBackup);
   $('bkOn').addEventListener('change', (ev) => { bk.cfg.on = ev.target.checked; saveBk(); if (bk.cfg.on) backupSoon(true); renderBackup(); });
   $('bkForget').addEventListener('click', () => {
     if (!confirm('Disconnect automatic backup? The token is removed from this phone. Your backup stays on GitHub.')) return;
-    Object.assign(bk.cfg, { token: '', sha: null, err: '', paused: '', last: 0, remoteTests: 0, hash: '' });
+    Object.assign(bk.cfg, { token: '', sha: null, err: '', paused: '', last: 0, remoteTests: 0, hash: '', clash: '' });
     saveBk();
     renderBackup();
   });
@@ -2274,6 +2439,7 @@ function eraseAll() {
     `This erases EVERYTHING: the current test AND all ${S.history.length} saved tests in Trends.\n` +
     'Export a JSON backup first if you might want them back.\n\nType ERASE to confirm:');
   if (!answer || answer.trim().toUpperCase() !== 'ERASE') { toast('Erase cancelled'); return; }
+  noteDeleted(S.history);
   S = defaultState([], S.settings, S.molds);
   save();
   renderAll();

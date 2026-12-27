@@ -223,9 +223,7 @@ test('Restore reads a backup larger than 1 MB', async () => {
   assert.equal(app.state.history.length, 300);
 });
 
-test('a fuller backup written by another phone is not overwritten', {
-  todo: 'known bug: the app only remembers how many saved tests it last saw in the backup',
-}, async () => {
+test('a fuller backup written by another phone is not overwritten', async () => {
   const github = new FakeGitHub();
   const app = openApp({ saved: phoneData(2), github });
   await connect(app, github);
@@ -235,9 +233,7 @@ test('a fuller backup written by another phone is not overwritten', {
   assert.equal(github.data.history.length, 5);
 });
 
-test('connecting does not overwrite a backup that has more of the current test', {
-  todo: 'known gap: with equal numbers of saved tests, the logged pairs are not compared',
-}, async () => {
+test('connecting does not overwrite a backup that has more of the current test', async () => {
   const github = new FakeGitHub({ data: phoneData(2, 20) });
   const app = openApp({ saved: phoneData(2, 1), github });
   app.answers.confirm = false; // decline anything offered

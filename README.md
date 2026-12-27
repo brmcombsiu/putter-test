@@ -7,7 +7,7 @@ An offline tracker for an indoor putting test (two-disc pairs per station). Plai
 **Test grid:** your discs (2–8, default 5) × 4 distances (20/25/30/35 ft) × **2, 3 or 5 rounds**. With 5 discs that's **40, 60 or 100 pairs** (80, 120 or 200 putts).
 **Scoring:** 1st-putt make = 2, 2nd-putt make = 1, both = 3. Max per disc: 3 × rounds per distance (6 / 9 / 15) and 12 × rounds in total (24 / 36 / 60).
 
-**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.15.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
+**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.16.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
 
 Default discs: JK Pro Aviar · KC Pro Aviar · Gateway Wizard · Dynamic Discs Judge · Discraft Focus. Change them in **Settings**.
 
@@ -102,12 +102,15 @@ Ties are broken by 1st-putt makes, then the feel score (Feel tab), then fewer sp
 - **When it won't back up automatically:**
   - Nothing changed since the last backup.
   - The phone has no putts and no saved tests (e.g. straight after *Erase everything*). It skips the backup without a message.
-  - The phone has fewer saved tests than it last saw in the backup. It pauses and asks: **Back up now** replaces the backup, **Restore from backup** loads it.
-- **What it doesn't protect against:** the check only compares the *number of saved tests*, and uses the number this phone last saw, not what is in the repository now. So an automatic backup **can** replace a fuller one:
-  - when both have the same number of saved tests but the phone has fewer putts in the current test (e.g. after *Start over without saving*)
-  - when another phone has backed up to the same repository since. Use one repository per phone.
-
-  The replaced version isn't lost: it's in the file's history on GitHub. **Restore from backup** only loads the latest version, so to go back further, download the older file from GitHub and use **Import JSON**.
+  - The phone has fewer saved tests than the backup (e.g. you deleted one). It pauses instead.
+- **When it's paused:** a yellow **⏸ Backup paused** bar appears on the Entry screen. **Resume** (or **Back up now** in Settings) says what will happen and carries on. **Restore from backup** in Settings loads the backup onto the phone instead.
+- **Two phones, one repository:** if another phone has backed up since, the app notices and combines the two instead of replacing the file.
+  - Saved tests from either phone end up on both, each time that phone backs up.
+  - A test still in progress on the other phone is saved here as a partial test, marked "(other phone)". The finished test replaces it later.
+  - If both phones are in the same test (one loaded the other's backup), empty slots are filled in from the other phone. If a slot has different results on each, backup pauses until you choose.
+  - Deleting a saved test only deletes it on that phone. Delete it on both, or the other phone puts it back in the backup.
+  - Both phones need v1.16 or later. Older versions still overwrite.
+- **Getting an older version back:** clearing the current test (*Start over without saving*) clears it from the next backup too. Every replaced version stays in the file's history on GitHub. **Restore from backup** only loads the latest one, so to go back further, download the older file from GitHub and use **Import JSON**.
 - **New phone:** connect the same repository. The app offers to load the backup if the phone is empty or has fewer saved tests than the backup.
 - **Token:** it's stored only on the phone, in a separate storage key. It never goes in backups or JSON exports, and it can only reach the repository you picked when you made it. If it expires, the status turns red; make a new token and connect again.
 

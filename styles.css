@@ -667,3 +667,21 @@ input[type="password"] { min-height: 44px; padding: 6px 8px; border-radius: 10px
 .version-row { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
 .version-row .version-line { margin: 0; }
 .btn.small { min-height: 34px; padding: 4px 12px; font-size: 13px; }
+
+/* ---------- v1.16: "backup paused" bar on the Entry screen ---------- */
+.bk-pause {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 6px 6px 6px 10px;
+  background: rgba(251,179,21,.12); border: 1px solid var(--warn); border-radius: 10px; color: var(--warn);
+}
+.bk-pause[hidden] { display: none; }
+.bk-pause span { flex: 1; min-width: 0; font-size: 14px; line-height: 1.3; }
+.bk-pause small { display: block; font-size: 12px; color: var(--text-2); }
+.bk-pause .btn { min-height: 44px; padding: 0 16px; border-color: var(--warn); color: var(--warn); font-weight: 700; }
+/* sideways: one slim line, in the room of the grid legend and the throwing order */
+@media (orientation: landscape) and (max-height: 600px) {
+  .bk-pause { padding: 2px 2px 2px 8px; margin-bottom: 4px; }
+  .bk-pause span { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bk-pause small { display: inline; font-size: 11px; }
+  .bk-pause .btn { min-height: 34px; padding: 0 14px; }
+  .bk-pause:not([hidden]) ~ .slotgrid .sg-legend, .bk-pause:not([hidden]) ~ .station-order { display: none; }
+}
