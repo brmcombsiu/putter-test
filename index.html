@@ -37,6 +37,10 @@
       <div class="entry-left">
         <div class="banner" id="storageBanner" hidden>⚠ This browser view can't save data. Keep this page open, and use <b>Settings → Export JSON</b> before closing.</div>
         <div class="entry-stats" id="entryStats"></div>
+        <div class="bk-pause" id="bkPause" role="status" hidden>
+          <span><b>⏸ Backup paused</b> <small id="bkPauseWhy"></small></span>
+          <button class="btn" id="bkResume" type="button">Resume</button>
+        </div>
         <div class="slotgrid" id="slotGrid" aria-label="Slot map: tap a cell to jump to it"></div>
 
         <div class="group">
@@ -398,6 +402,8 @@
 
       <h4>What's new in <span id="aboutVer2"></span></h4>
       <ul>
+        <li><b>Safer backup with two phones:</b> if another phone has backed up since, its tests are combined with this phone's instead of being replaced.</li>
+        <li>When automatic backup pauses (for example after you delete a saved test), the Entry screen says so, with a <b>Resume</b> button.</li>
         <li>Updates now show up as soon as you open the app with signal (it reloads itself once). <b>Settings → Check for updates</b> at the bottom forces it.</li>
         <li>Removed the Pace stat.</li>
         <li><b>When do you putt best?</b> in Trends: make % by time of day, by hour and by day of the week, adjusted for distance, with a plain verdict on whether the difference is real.</li>
