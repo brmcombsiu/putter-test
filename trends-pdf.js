@@ -310,12 +310,12 @@ function buildTrendsPDF(sessions) {
     const dot = Math.min(2.6, Math.max(0, (R - L) / n / 4));
     for (const se of series) {
       let run = [];
-      const flush = () => { doc.line(run, se.color, se.width || 1.5); run = []; };
-      se.vals.forEach((v, i) => { if (v === null || v === undefined) flush(); else run.push([xAt(i), yAt(Math.min(v, max))]); });
+      const flush = () => { doc.line(run, se.color, se.width || 1.5, se.dash); run = []; };
+      se.vals.forEach((v, i) => { if (v === null || v === undefined) { if (!se.join) flush(); } else run.push([xAt(i), yAt(Math.min(v, max))]); });
       flush();
       se.vals.forEach((v, i) => {
         const alone = (se.vals[i - 1] ?? null) === null && (se.vals[i + 1] ?? null) === null;
-        if ((v ?? null) !== null && (dot > 2.2 || alone)) doc.circle(xAt(i), yAt(Math.min(v, max)), Math.max(dot, 1.6), { fill: se.color, stroke: RP.white });
+        if ((v ?? null) !== null && (dot > 2.2 || alone || se.join)) doc.circle(xAt(i), yAt(Math.min(v, max)), Math.max(dot, 1.6), { fill: se.color, stroke: RP.white });
       });
     }
   };
@@ -352,7 +352,7 @@ function buildTrendsPDF(sessions) {
   doc.rect(0, 0, doc.W, 104, { fill: RP.navy });
   doc.text(M, 50, 'Putting report', { size: 28, bold: true, color: RP.white });
   doc.text(M, 70, `${sessions[0].current ? 'Current test only' : plural(S.history.length, 'saved test') + (sessions.some((h) => h.current) ? ' + the current one' : '')}  ·  ${dates}`, { size: 10.5, color: RP.sky });
-  doc.text(M, 85, `${ranked.length} putters  ·  ${plural(all.n, 'pair')} (${all.putts} putts) from ${DISTS.join(', ')} ft`, { size: 10.5, color: RP.sky });
+  doc.text(M, 85, `${ranked.length} putters  ·  ${plural(all.n, 'pair')} (${all.putts} putts) from ${DISTS.filter((d) => all.byD[d].n).join(', ')} ft`, { size: 10.5, color: RP.sky });
   // a basket: band, chains, tray, pole
   const bx = doc.W - M - 32;
   doc.line([[bx, 18], [bx, 92]], RP.sky, 2.5);
@@ -442,7 +442,7 @@ function buildTrendsPDF(sessions) {
     f1(r.best), f1(r.worst), f1(r.last3), r.slope === null ? '–' : `${r.slope > -0.05 ? '+' : '-'}${Math.abs(r.slope).toFixed(1)}`,
     r.sd === null ? '–' : `±${f1(r.sd)}`, r.roundSd === null ? '–' : `±${Math.round(r.roundSd * 100)}%`, f1(r.feel), r.spits, per100(r.spits, r.pairs),
   ]));
-  small('Swing = how much the score varies between tests (points) and between rounds in a test (%); lower is steadier. Trend = points gained or lost per test, from 3 tests on. Best, worst, places, swing and trend use tests at least half finished.');
+  small('Swing = how much the score varies between tests (points) and between rounds in a test (%); lower is steadier. Trend = points gained or lost per test, from 3 tests on. Best, worst, places, swing and trend use tests at least half finished.' + (ranked.some((r) => r.mixed) ? ` Short range tests (${SHORT_LABEL} only) and full tests aren't mixed: best, worst, last 3, swing between tests and trend use whichever kind the putter has more of.` : ''));
 
   if (ranked.length > 1) {
     const rowsH = ranked.length * 19 + 14;
@@ -470,7 +470,7 @@ function buildTrendsPDF(sessions) {
     heat(M + half + 24, '1st putts by distance', '% made', (r, c) => (c === 'all' ? r.firstPct : r.distPct[c].first));
     y += rowsH + 14;
 
-    const sure = ranked.filter((r) => r.avg !== null && r.se !== null);
+    const sure = comparable(ranked).filter((r) => r.avg !== null && r.se !== null);
     if (sure.length > 1) {
       const lead = sure[0], ready = sure.every((r) => r.pairs >= SURE_MIN_PAIRS);
       subhead('Is the leader really better?', '', 40);
@@ -506,13 +506,13 @@ function buildTrendsPDF(sessions) {
       doc.text(sx(t), ct + ranked.length * 20 + 10, String(t), { size: 7, color: RP.muted, align: 'center' });
     }
     ranked.forEach((r, i) => {
-      const cy = ct + i * 20 + 10;
+      const cy = ct + i * 20 + 10, mid = steadyMid(r);
       nameAt(r, M, cy, 76);
       if (r.sd !== null) {
-        doc.rect(sx(r.avg - r.sd), cy - 5, Math.max(2, sx(r.avg + r.sd) - sx(r.avg - r.sd)), 10, { fill: mixHex(r.ent.color, RP.white, 0.65), r: 3 });
+        doc.rect(sx(mid - r.sd), cy - 5, Math.max(2, sx(mid + r.sd) - sx(mid - r.sd)), 10, { fill: mixHex(r.ent.color, RP.white, 0.65), r: 3 });
         doc.line([[sx(r.worst), cy], [sx(r.best), cy]], r.ent.color, 1.25);
       }
-      if (r.avg !== null) doc.circle(sx(r.avg), cy, 4, { fill: r.ent.color, stroke: RP.white, width: 1 });
+      if (mid !== null) doc.circle(sx(mid), cy, 4, { fill: r.ent.color, stroke: RP.white, width: 1 });
       doc.text(M + half, cy + 3, r.sd !== null ? `±${f1(r.sd)}` : '1 test', { size: 8, color: RP.muted, align: 'right' });
     });
     y = top2;
@@ -538,7 +538,10 @@ function buildTrendsPDF(sessions) {
 
   /* ----- over time ----- */
 
-  const discSeries = (metric, width) => ranked.map((r) => ({ color: r.ent.color, width, vals: sessions.map((h) => trendValue(h, r.ent, metric)) }));
+  const discSeries = (metric, width) => ranked.flatMap((r) => {
+    const line = { color: r.ent.color, width, vals: sessions.map((h) => trendValue(h, r.ent, metric)) };
+    return splitsRange(metric) ? byRange(sessions, line) : [{ ...line, join: mixedRanges(sessions) }];
+  });
   section('Over time', 270);
   y += legend(ranked.map((r) => ({ label: r.ent.short, color: r.ent.color })), M, y, CW);
   subhead('Score per test', 'out of 60', 200);
@@ -552,10 +555,11 @@ function buildTrendsPDF(sessions) {
       y = top;
       const x = M + j * (w + 16);
       subhead(title, note, 130, x);
-      lines(x, y + 2, w, 126, metric === 'me' ? [{ color: RP.ink, vals: sessions.map((h) => trendValue(h, null, 'me')) }] : discSeries(metric, 1.1));
+      lines(x, y + 2, w, 126, metric === 'me' ? byRange(sessions, { color: RP.ink, vals: sessions.map((h) => trendValue(h, null, 'me')) }) : discSeries(metric, 1.1));
     });
     y = top + 160;
   }
+  if (mixedRanges(sessions)) small(`Solid lines = full tests. Dashed lines = short range tests (${SHORT_LABEL} only), which leave out the hardest putts, so compare them only with each other.`);
 
   /* ----- my putting ----- */
 
@@ -584,8 +588,8 @@ function buildTrendsPDF(sessions) {
     const o = sessions.map((h) => overallFrom(h.molds));
     y += legend([{ label: 'All distances', color: RP.ink }, ...DISTS.map((d, i) => ({ label: `${d} ft`, color: RP.dists[i] }))], M, y, left);
     lines(M, y + 2, left, 168, [
-      ...DISTS.map((d, i) => ({ color: RP.dists[i], width: 1, vals: o.map((t) => (t.byD[d].n ? ((t.byD[d].first + t.byD[d].second) / (t.byD[d].n * 2)) * 100 : null)) })),
-      { color: RP.ink, width: 2.25, vals: o.map((t) => (t.putts ? (t.made / t.putts) * 100 : null)) },
+      ...DISTS.map((d, i) => ({ color: RP.dists[i], width: 1, join: mixedRanges(sessions), vals: o.map((t) => (t.byD[d].n ? ((t.byD[d].first + t.byD[d].second) / (t.byD[d].n * 2)) * 100 : null)) })),
+      ...byRange(sessions, { color: RP.ink, width: 2.25, vals: o.map((t) => (t.putts ? (t.made / t.putts) * 100 : null)) }),
     ]);
     const end = y + 178;
     if (rounds5.length) {
@@ -669,7 +673,7 @@ function buildTrendsPDF(sessions) {
       const x = M + j * (half + 24), o = overallFrom(t.molds);
       doc.text(x, y + 10, t.label || fmtDate(t.start), { size: 10, bold: true, max: half });
       doc.text(x, y + 21, [fmtDate(t.start), `${pct(o.made, o.putts)} made`, `${t.n}/${t.slots} pairs${t.n < t.slots ? (t.current ? ' so far' : ' (partial)') : ''}`,
-        t.rounds !== FULL_ROUNDS && plural(t.rounds, 'round'), t.end > t.start && fmtDuration(testTime(t))].filter(Boolean).join(' · '), { size: 7.5, color: RP.muted, max: half });
+        isShortRange(t) && `${SHORT_LABEL} only`, t.rounds !== FULL_ROUNDS && plural(t.rounds, 'round'), t.end > t.start && fmtDuration(testTime(t))].filter(Boolean).join(' · '), { size: 7.5, color: RP.muted, max: half });
       const at = [...DISTS.map((_, k) => 106 + k * 24), 203, 231, half];
       [...DISTS.map((d) => `${d} ft`), 'Total', '1st', 'Feel'].forEach((c, k) => doc.text(x + at[k], y + 33, c, { size: 7, color: RP.muted, align: 'right' }));
       [...t.molds].sort((a, b) => a.rank - b.rank).forEach((r, n) => {
@@ -678,7 +682,7 @@ function buildTrendsPDF(sessions) {
         const color = (ranked.find((e) => e.ent.name === r.name) || { ent: { color: RP.muted } }).ent.color;
         doc.rect(x, ry + 4, 6, 6, { fill: color, r: 1 });
         doc.text(x + 10, ry + 10, `${r.rank}. ${r.short || shortFor(r.name)}`, { size: 8, max: 76 });
-        [...DISTS.map((d) => r.byDist[d]), r.total, `${r.first}/${r.n}`, r.feel ? r.feel.toFixed(1) : '–'].forEach((v, k) => doc.text(x + at[k], ry + 10, String(v), { size: 8, bold: k === 4, align: 'right' }));
+        [...DISTS.map((d) => (r.nByDist[d] ? r.byDist[d] : '–')), r.total, `${r.first}/${r.n}`, r.feel ? r.feel.toFixed(1) : '–'].forEach((v, k) => doc.text(x + at[k], ry + 10, String(v), { size: 8, bold: k === 4, align: 'right' }));
       });
     });
     y += h + 8;

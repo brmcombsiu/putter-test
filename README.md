@@ -4,10 +4,10 @@
 
 An offline tracker for an indoor putting test (two-disc pairs per station). Plain HTML/CSS/JS, so there is no build step. Data is saved on the phone in `localStorage`.
 
-**Test grid:** your discs (2–8, default 5) × 4 distances (20/25/30/35 ft) × **2, 3 or 5 rounds**. With 5 discs that's **40, 60 or 100 pairs** (80, 120 or 200 putts).
-**Scoring:** 1st-putt make = 2, 2nd-putt make = 1, both = 3. Max per disc: 3 × rounds per distance (6 / 9 / 15) and 12 × rounds in total (24 / 36 / 60).
+**Test grid:** your discs (2–8, default 5) × 4 distances (20/25/30/35 ft) × **2, 3 or 5 rounds**. With 5 discs that's **40, 60 or 100 pairs** (80, 120 or 200 putts). With **Settings → Longest distance** at 25 ft, a test is 20 and 25 ft only, so half of that.
+**Scoring:** 1st-putt make = 2, 2nd-putt make = 1, both = 3. Max per disc: 3 × rounds per distance (6 / 9 / 15) and 12 × rounds in total (24 / 36 / 60), or 6 × rounds (12 / 18 / 30) in a 25 ft test.
 
-**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.20.1). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
+**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.21.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
 
 Default discs: JK Pro Aviar · KC Pro Aviar · Gateway Wizard · Dynamic Discs Judge · Discraft Focus. Change them in **Settings**.
 
@@ -43,6 +43,10 @@ build-single.py        bundles everything into dist/putter-test.html
 - Rounds = how many times each disc is thrown from each distance. More rounds = more reliable, fewer = faster.
 - Switching to fewer rounds deletes anything already logged in the dropped rounds (it asks first). The choice carries over to new tests.
 - Trends scale every test to 60 points, so tests of any length compare fairly; saved tests shorter than 5 rounds are tagged (e.g. "2 rounds").
+
+**Longest distance (25 or 35 ft):** in **Settings → Longest distance**. 35 ft is all four distances; 25 ft is 20 and 25 ft only, for a small room.
+- Switching to 25 ft deletes anything logged from 30 and 35 ft in the current test (it asks first). The choice carries over to new tests; saved tests don't change.
+- A saved test with putts from 20 and 25 ft only counts as **short range**, also if it was a full test saved early. Those scores look better because the hardest putts are missing, so Trends compares short range tests only with each other (see [Statistics](#statistics-trends)).
 
 **Entry tab (the default screen)**
 - The line at the top shows your progress and running totals across all discs, e.g. "37/100 pairs · 68% made (50/74) · 1st 70%".
@@ -80,13 +84,14 @@ Ties are broken by 1st-putt makes, then the feel score (Feel tab), then fewer sp
 **Trends tab (all-time, across tests):** every test you save with **Save to Trends & start new test** adds to this. The league night pick and the rankings are always showing. Everything else is under **More statistics**, in sections you tap to open.
 - **Throw at your next league night:** the putter to use, why, and how sure that is.
   - It's the best all-time score among the discs in your list that have been thrown from all four distances.
+  - If fewer than two have been, it compares them from 20 and 25 ft instead, and says **short range only**.
   - *Clear pick* = at least 95% sure it beats every other one, *Likely your best* = at least 80%, *Close call* = below that, with the putters that could be just as good. *Early guess* = one of the putters compared has under 10 pairs.
   - In a close call it also says if a rival feels better to you (Feel tab).
 - "Include current test" adds the unsaved test in progress. It changes the pick and everything below it. It's off by default because the per-test charts scale a half-finished test up to 60, which can look misleading.
 - **Putter rankings:** score, 1st-putt % and wins for each disc. Tap one for the rest: all-time score (out of 60) with its likely range, wins, average rank, best/worst, last-3 average, consistency (± pts between tests and ± % between rounds, lower = steadier), average feel, trend (points gained or lost per test), all-time 1st-putt %, spit-outs, and points % and 1st-putt % at each distance.
 - **Best at each distance:** the all-time leader at 20/25/30/35 ft, for points and for 1st putts.
 - **Compare putters:** *Is the leader really better?* (see [Statistics](#statistics-trends)), score over time per disc, how steady each disc is (average, typical range and best-to-worst), a disc × distance heat map, and finishing places (how often each disc came 1st, 2nd, 3rd, lower). Tap any chart for details.
-  - **Score over time:** one line per disc. Switch the metric between score, your overall make %, 1st-putt % or points % at any single distance, and tap a test to see every disc's value.
+  - **Score over time:** one line per disc. Switch the metric between score, your overall make %, 1st-putt % or points % at any single distance, and tap a test to see every disc's value. If you have both, short range tests get their own dashed line.
 - **Spit-outs:** how often each putter spits out (per 100 pairs), by distance and test by test, what share of your misses were spit-outs, and whether the difference between putters is real (see [Statistics](#statistics-trends)).
 - **Your putting:**
   - **Your all-time totals (all discs):** % of every putt you've logged that went in, 1st/2nd-putt %, points %, by distance, number of tests, best test, latest test, and latest vs your earlier tests. The **"My overall make %"** option in the *Score over time* chart plots your overall % test by test, and each saved test lists "You 68% made".
@@ -127,7 +132,7 @@ Ties are broken by 1st-putt makes, then the feel score (Feel tab), then fewer sp
 
 **Starting a new test:** when every slot is logged, a green **🏁 Test complete · Save to Trends & start new** button appears on the Entry screen. Any time, **Settings → This test** (the first card) has **Save to Trends & start new test** (you can name the test; an unfinished one is saved as *partial*) and **Start over without saving** (clears this test's putts and feel notes without adding it to Trends; saved tests stay).
 
-**Settings tab:** each section is its own card: This test, Discs, Test length, Entering putts (Auto-advance, its order, the entry log), Starting discs, Screen & display (Keep screen from timing out, full screen, rotation, sideways layout), Automatic backup, Export & import files, and Reset. The version number and **Check for updates** are at the bottom.
+**Settings tab:** each section is its own card: This test, Discs, Test length, Longest distance, Entering putts (Auto-advance, its order, the entry log), Starting discs, Screen & display (Keep screen from timing out, full screen, rotation, sideways layout), Automatic backup, Export & import files, and Reset. The version number and **Check for updates** are at the bottom.
 - **Discs in this test:** add a disc (name plus an optional short button label), remove one (✕), rename one (✎) or move one up or down (▲▼).
   - List order sets the throwing order after each round's random lead-off disc.
   - Changes apply to the current test and carry over to new tests. Adding, removing or moving a disc also draws new random starting discs.
@@ -138,7 +143,7 @@ Ties are broken by 1st-putt makes, then the feel score (Feel tab), then fewer sp
   - Tap any entry to change its slot, either putt, spit-out or note, or to delete it.
 - **Current test: every putt** (CSV, one row per pair) has the columns `Cycle, Putter Mold, Distance (ft), 1st Putt, 2nd Putt, Pair Points, Notes`. 1st/2nd Putt are `1` (make) or `0` (miss), and "Cycle" is the round number. Spit-outs are listed in Notes. It covers the current test only.
 - **Export JSON** saves a full backup: the current test, feel notes, disc list, settings and all saved history. **Import JSON** replaces everything on the phone with one (it asks first). Backups from earlier versions still import.
-- **All tests: summary** (CSV): one row per disc per saved test, plus the current test if it has putts (rank, total, distance splits, 1st/2nd makes, spit-outs, ratings, notes).
+- **All tests: summary** (CSV): one row per disc per saved test, plus the current test if it has putts (rank, total, distance splits, 1st/2nd makes, spit-outs, ratings, notes). A distance with no putts is blank.
 - **This test** (top of Settings): **Save to Trends & start new test** (name it, e.g. "Jan league night"; unfinished tests are saved as *partial*) or **Start over without saving**.
 - **Reset** (bottom of Settings):
   - **Erase everything** wipes the current test *and* all history. You have to type `ERASE`. Your disc list, settings and backup connection stay.
@@ -151,11 +156,12 @@ Ties are broken by 1st-putt makes, then the feel score (Feel tab), then fewer sp
 - **When do you putt best?** Your make % by time of day (morning, afternoon, evening, late night), by hour, and by day of the week. Each figure is **adjusted for distance**: a time when you happened to putt more from 35 ft isn't marked down for it. The verdict only calls a time "a clear difference" when the gap is too big to be chance *and* there are at least 40 putts from at least two different days, so one good evening can't crown "evenings". Faded boxes and bars are single-day or small samples.
 - **Is the leader really better?** For the top disc against each other disc: how sure you can be (%) that it truly putts better rather than just being luckier so far, and roughly how many more full tests would settle it. The Standings tab shows the same for the current test. Both need 10+ pairs for every disc that has been thrown, so Standings can't show it in a 2-round test (8 pairs per disc).
 - **Spit-outs** are counted per 100 pairs. They include tagged pairs and the extras added on the Feel tab, except by distance, where only tagged pairs from tests saved with v1.14 or later count. The verdict compares putters with 10+ pairs and only says "a real difference" when gaps that big would come up by chance less than 5% of the time. If partial tests left some putters thrown more from long range than others, it says the comparison isn't fair yet instead. They don't affect the league night pick.
-- **All-time scores** (out of 60) count every putt once, with each distance weighted equally, so a short partial test weighs less than a full one. Each score shows a *likely* range that narrows as you log more. Best, worst, last 3, wins, places, consistency between tests and the per-test trend only use tests that are at least half finished (or all tests, if none is). Trend needs 3+ tests.
+- **All-time scores** (out of 60) count every putt once, with each distance weighted equally, so a short partial test weighs less than a full one. Each score shows a *likely* range that narrows as you log more. Best, worst, last 3, wins, places, consistency between tests and the per-test trend only use tests that are at least half finished (or all tests, if none is). Trend needs 3+ tests. A disc not thrown from every distance yet ranks below the ones that were.
+- **Short range tests** (20–25 ft only) and full tests both count toward all-time scores, because each distance is weighed separately. Figures that compare whole tests don't mix them: a disc's best, worst, last 3, swing and trend, and your best test and test-to-test swing, use whichever kind there is more of, and *latest vs before* uses tests like the latest one.
 - **Your stats** include:
   - swings with a "luck alone" baseline (how much you'd vary even if your putting never changed)
   - warm-up/fatigue and latest-vs-earlier, each flagged when the change could be chance
-  - distance drop-off across all four distances
+  - distance drop-off across the distances you've putted from
   - **Momentum**: 1st-putt % after a make vs after a miss, compared within the same test so a good day doesn't look like momentum
 - From v1.14 every saved test also stores its individual pairs (about 3 KB per test), so time of day is exact for new tests. Older tests count at the middle of the test for time of day, and are left out of Momentum.
 
