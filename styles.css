@@ -61,7 +61,7 @@ h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .06em; color: v
 /* ---------- slot grid ---------- */
 .slotgrid {
   display: grid;
-  grid-template-columns: 54px repeat(4, 1fr);
+  grid-template-columns: 54px repeat(var(--dists, 4), 1fr);
   gap: 3px 6px;
   align-items: center;
   background: var(--surface);
@@ -394,6 +394,7 @@ body.maximized .entry-stats { padding-left: 64px; }
 .rounds-seg button[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 .rounds-seg.big button { min-height: 56px; font-size: 16px; }
 .rounds-seg.big button small { font-size: 12px; }
+.rounds-seg.two { grid-template-columns: repeat(2, 1fr); }
 
 /* ---------- v6: finished timer, controls, sideways (landscape) layout ---------- */
 /* the pill is small: take taps a little outside it too */
@@ -451,7 +452,7 @@ body.maximized .entry-stats { padding-left: 64px; }
   .note-input { margin-bottom: 0; min-height: 38px; }
 
   .entry-stats { min-height: 26px; font-size: 12px; margin-bottom: 2px; }
-  .slotgrid { padding: 5px 6px; gap: 2px 5px; margin-bottom: 5px; grid-template-columns: 50px repeat(4, 1fr); }
+  .slotgrid { padding: 5px 6px; gap: 2px 5px; margin-bottom: 5px; grid-template-columns: 50px repeat(var(--dists, 4), 1fr); }
   .cell { height: 9px; border-radius: 2px; }
   .sg-head, .sg-name { font-size: 10px; line-height: 1; }
   .group { margin-bottom: 5px; }
