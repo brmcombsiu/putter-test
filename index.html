@@ -334,12 +334,17 @@
       </section>
       <section class="set-card">
         <h2 class="set-head"><span class="set-ico" aria-hidden="true">📤</span>Export &amp; import files</h2>
+        <h3 class="export-head">For AI analysis or a spreadsheet (CSV)</h3>
+        <button class="btn wide" id="csvBtn" aria-describedby="csvNote">Current test: every putt</button>
+        <p class="fine" id="csvNote">Only the test you're on now, one line per pair of putts. Use it to dig into this session. Empty once you save the test and start a new one.</p>
+        <button class="btn wide" id="historyCsvBtn" aria-describedby="historyCsvNote">All tests: summary</button>
+        <p class="fine" id="historyCsvNote">Every saved test plus the current one, one line per putter per test: score, rank, makes, spit-outs and Feel ratings. Use it to compare putters over time.</p>
+        <h3 class="export-head">Backup file (JSON)</h3>
         <div class="btn-grid">
-          <button class="btn" id="csvBtn">Export CSV</button>
           <button class="btn" id="jsonBtn">Export JSON</button>
           <button class="btn" id="importBtn">Import JSON</button>
-          <button class="btn" id="historyCsvBtn">Export history CSV</button>
         </div>
+        <p class="fine">A full copy of everything in the app, for moving it to another phone or restoring it. Importing replaces what's on this phone.</p>
         <input type="file" id="importFile" accept="application/json,.json" hidden>
       </section>
       <section class="set-card danger">
@@ -445,6 +450,7 @@
 
       <h4>What's new in <span id="aboutVer2"></span></h4>
       <ul>
+        <li><b>Clearer CSV exports</b> in Settings: <b>Current test: every putt</b> (was Export CSV) and <b>All tests: summary</b> (was Export history CSV), each with a note on what's inside.</li>
         <li><b>Export Trends to PDF</b> at the end of Trends: every statistic on that tab in a report you can share or print.</li>
         <li><b>Spit-out stats</b> in Trends: which putter spits out least, by distance and over time, and whether the difference is real. Each putter's ranking card shows its spit-outs too.</li>
         <li><b>Trends starts with your league night putter:</b> which one to throw, why, and how sure that is. Rankings come next, and the other statistics are in sections you tap to open.</li>
