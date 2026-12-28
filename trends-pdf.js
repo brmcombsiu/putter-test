@@ -669,7 +669,7 @@ function buildTrendsPDF(sessions) {
       const x = M + j * (half + 24), o = overallFrom(t.molds);
       doc.text(x, y + 10, t.label || fmtDate(t.start), { size: 10, bold: true, max: half });
       doc.text(x, y + 21, [fmtDate(t.start), `${pct(o.made, o.putts)} made`, `${t.n}/${t.slots} pairs${t.n < t.slots ? (t.current ? ' so far' : ' (partial)') : ''}`,
-        t.rounds !== FULL_ROUNDS && plural(t.rounds, 'round'), t.end > t.start && fmtDuration(t.end - t.start)].filter(Boolean).join(' · '), { size: 7.5, color: RP.muted, max: half });
+        t.rounds !== FULL_ROUNDS && plural(t.rounds, 'round'), t.end > t.start && fmtDuration(testTime(t))].filter(Boolean).join(' · '), { size: 7.5, color: RP.muted, max: half });
       const at = [...DISTS.map((_, k) => 106 + k * 24), 203, 231, half];
       [...DISTS.map((d) => `${d} ft`), 'Total', '1st', 'Feel'].forEach((c, k) => doc.text(x + at[k], y + 33, c, { size: 7, color: RP.muted, align: 'right' }));
       [...t.molds].sort((a, b) => a.rank - b.rank).forEach((r, n) => {

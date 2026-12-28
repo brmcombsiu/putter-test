@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { openApp, fixture } = require('./harness.js');
 
-for (const version of ['first-release', 'v1.8.0', 'v1.13.0', 'v1.14.0']) {
+for (const version of ['first-release', 'v1.8.0', 'v1.13.0', 'v1.14.0', 'v1.20.0']) {
   test(`data from ${version} opens with every score intact`, async () => {
     const old = fixture(version + '.json');
     const app = openApp({ saved: old });
@@ -28,13 +28,20 @@ for (const version of ['first-release', 'v1.8.0', 'v1.13.0', 'v1.14.0']) {
         assert.deepEqual(m[k], old.history[0].molds[i][k], k);
       }
     });
-    assert.equal(h.pairs ? h.pairs.length : null, version === 'v1.14.0' ? 60 : null);
+    assert.equal(h.pairs ? h.pairs.length : null, ['v1.14.0', 'v1.20.0'].includes(version) ? 60 : null);
 
     for (const t of ['standings', 'trends', 'feel', 'settings', 'log']) app.call('showView', t);
     await app.press('undoBtn');
     assert.equal(Object.keys(app.state.entries).length, 2);
   });
 }
+
+test('data from v1.20.0 keeps its clock pauses', () => {
+  const old = fixture('v1.20.0.json');
+  const now = openApp({ saved: old }).state;
+  assert.ok(old.pausedAt && old.pauses.length);
+  assert.deepEqual([now.pausedAt, now.pauses], [old.pausedAt, old.pauses]);
+});
 
 test('opening old data a second time changes nothing more', () => {
   const once = openApp({ saved: fixture('first-release.json') });
