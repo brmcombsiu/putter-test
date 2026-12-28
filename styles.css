@@ -248,6 +248,8 @@ select, input[type="text"] {
 .log-edit { font-size: 12px; color: var(--accent); }
 .row-label { display: block; font-size: 13px; color: var(--text-2); margin: 8px 0; }
 .row-label select, .row-label input { margin-top: 4px; color: var(--text); }
+.export-head { font-size: 14px; margin: 16px 2px 8px; }
+.set-head + .export-head { margin-top: 4px; }
 .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 /* ---------- dialog ---------- */

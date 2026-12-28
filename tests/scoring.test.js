@@ -204,3 +204,15 @@ test('the CSV export has one correct row per pair', async () => {
     '2,JK Pro Aviar,25,1,0,2,"Spit-out; wind, ""gusty"""',
   ]);
 });
+
+test('the current-test CSV leaves out saved tests; the all-tests CSV has both', async () => {
+  const app = openApp();
+  await app.fill(() => [1, 0]);
+  await app.saveTest('League night');
+  await app.log(0, 20, 1, 1, 1);
+  const rows = (name) => app.call(name).replace('\ufeff', '').trim().split('\r\n').slice(1);
+  assert.equal(rows('buildCSV').length, 1);
+  const all = rows('buildHistoryCSV');
+  assert.equal(all.filter((r) => r.startsWith('League night,')).length, 5);
+  assert.equal(all.filter((r) => r.startsWith('Current test (not saved yet),')).length, 5);
+});

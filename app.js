@@ -5,7 +5,7 @@
    (default: 5 discs = 100 pairs). Data lives in localStorage.
    ========================================================= */
 
-const APP_VERSION = '1.20.0'; // keep in step with CACHE in sw.js
+const APP_VERSION = '1.20.1'; // keep in step with CACHE in sw.js
 const DEFAULT_MOLDS = [
   { name: 'JK Pro Aviar',        short: 'JK Aviar' },
   { name: 'KC Pro Aviar',        short: 'KC Aviar' },
@@ -2196,13 +2196,13 @@ async function shareOrDownload(filename, text, type) {
 }
 
 function exportCSV() {
-  if (!Object.keys(S.entries).length) { toast('No entries to export yet'); return; }
-  shareOrDownload(`putter-test-${today()}.csv`, buildCSV(), 'text/csv');
+  if (!Object.keys(S.entries).length) { toast(S.history.length ? 'No putts in the current test. For saved tests, use All tests: summary' : 'No putts to export yet'); return; }
+  shareOrDownload(`putter-current-test-${today()}.csv`, buildCSV(), 'text/csv');
 }
 
 function exportHistoryCSV() {
-  if (!S.history.length && !Object.keys(S.entries).length) { toast('No history yet'); return; }
-  shareOrDownload(`putter-history-${today()}.csv`, buildHistoryCSV(), 'text/csv');
+  if (!S.history.length && !Object.keys(S.entries).length) { toast('No tests to export yet'); return; }
+  shareOrDownload(`putter-all-tests-${today()}.csv`, buildHistoryCSV(), 'text/csv');
 }
 
 function exportTrendsPDF() {
