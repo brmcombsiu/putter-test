@@ -151,7 +151,7 @@
         <div id="chartPlaces" class="chart" role="img" aria-label="Stacked bars of how often each disc finished first, second, third or lower"></div>
 
         <h3 class="chart-title">What the ranking numbers mean</h3>
-        <p class="fine">Score = all your putts with that disc, out of 60. Each distance counts equally, and every putt counts once, so a short partial test weighs less than a full one. <i>Likely</i> = the range the disc's true score probably sits in (95%), given the putts so far; it narrows as you log more. Best, worst, wins, places, consistency and trend use tests at least half finished. Short range tests (20–25 ft only) and full tests aren't mixed: best, worst, last 3, consistency between tests and trend use whichever kind the disc has more of. A disc not thrown from every distance yet ranks below the ones that were. Consistency: ± pts = how much the score varies from test to test; ± % = how much it varies round to round within a test. Lower = steadier. Trend (3+ tests) = points gained or lost per test.</p>
+        <p class="fine">Score = all your putts with that disc, out of 60. Each distance counts equally, and every putt counts once, so a short partial test weighs less than a full one. <i>Likely</i> = the range the disc's true score probably sits in (95%), given the putts so far; it narrows as you log more. Best, worst, wins, places, consistency and trend use tests at least half finished. <i>1st-putt %</i> counts each distance equally too. Short range (20–25 ft only), long range (30–35 ft only) and full tests aren't mixed: best, worst, last 3, consistency between tests and trend use whichever kind the disc has more of. A disc not thrown from every distance yet ranks below the ones that were. Consistency: ± pts = how much the score varies from test to test; ± % = how much it varies round to round within a test. Lower = steadier. Trend (3+ tests) = points gained or lost per test.</p>
         </div>
       </details>
 
@@ -255,12 +255,13 @@
         <p class="fine">Rounds = how many times each disc is thrown from each distance. You can switch at any time; the choice carries over to new tests. Switching to fewer rounds deletes anything already logged in the rounds you drop (it asks first). Trends scale every test to 60 points, so tests with any number of rounds compare fairly; more rounds give more reliable results.</p>
       </section>
       <section class="set-card">
-        <h2 class="set-head"><span class="set-ico" aria-hidden="true">📏</span>Longest distance</h2>
-        <div class="rounds-seg big two" role="radiogroup" aria-label="Longest distance">
-          <button role="radio" data-maxdist="25" aria-checked="false">25 ft<small>20 and 25 ft</small></button>
-          <button role="radio" data-maxdist="35" aria-checked="true">35 ft<small>20, 25, 30 and 35 ft</small></button>
+        <h2 class="set-head"><span class="set-ico" aria-hidden="true">📏</span>Distances</h2>
+        <div class="rounds-seg big" role="radiogroup" aria-label="Distances">
+          <button role="radio" data-range="short" aria-checked="false">20 &amp; 25 ft<small>Indoors</small></button>
+          <button role="radio" data-range="long" aria-checked="false">30 &amp; 35 ft<small>Outdoors</small></button>
+          <button role="radio" data-range="full" aria-checked="true">All four<small>20 to 35 ft</small></button>
         </div>
-        <p class="fine">Choose 25 ft if that's all the room you have: a test is then complete after 20 and 25 ft. Trends keeps these short range tests apart from full ones. The choice carries over to new tests, and saved tests don't change. Switching to 25 ft deletes anything already logged from 30 and 35 ft in this test (it asks first).</p>
+        <p class="fine">Putt from 20 and 25 ft indoors, and from 30 and 35 ft when you can get outside. Each distance counts equally in the all-time score, so the two add up to a full comparison, as long as you throw the same discs in both. Trends tells you which distances need more putts. The choice carries over to new tests, and saved tests don't change. Switching deletes anything already logged in this test from the distances you drop (it asks first), so save the test first.</p>
       </section>
       <section class="set-card">
         <h2 class="set-head"><span class="set-ico" aria-hidden="true">👆</span>Entering putts</h2>
@@ -425,7 +426,7 @@
 
       <h4>How a test works</h4>
       <ul>
-        <li>Each disc is thrown from <b>20, 25, 30 and 35 ft</b> (or just 20 and 25 ft: <b>Settings → Longest distance</b>), for <b>2, 3 or 5 rounds</b> (more rounds = more reliable, fewer = faster).</li>
+        <li>Each disc is thrown from <b>20, 25, 30 and 35 ft</b> (or only 20 and 25 ft indoors, or only 30 and 35 ft outdoors: <b>Settings → Distances</b>), for <b>2, 3 or 5 rounds</b> (more rounds = more reliable, fewer = faster).</li>
         <li>Every throw is a <b>pair</b>: two putts with two copies of the same disc. <b>1st putt made = 2 pts</b>, <b>2nd putt made = 1 pt</b>, so a pair is worth up to 3.</li>
         <li>A random disc goes first in each round, so no disc always gets the "fresh arm" spot.</li>
       </ul>
@@ -446,7 +447,7 @@
         <li><b>Standings</b>: this test's leaderboard and your overall make %.</li>
         <li><b>Trends</b>: which putter to throw at your next league night, putter rankings, and every other statistic in sections you tap to open.</li>
         <li><b>Feel</b>: rate release, grip, flight and confidence. Feel breaks ties and helps on close calls.</li>
-        <li><b>Settings</b>: discs, test length, longest distance, display, full log, backups, resets.</li>
+        <li><b>Settings</b>: discs, test length, distances, display, full log, backups, resets.</li>
       </ul>
 
       <h4>Tips</h4>
@@ -458,7 +459,9 @@
 
       <h4>What's new in <span id="aboutVer2"></span></h4>
       <ul>
-        <li><b>Only have 25 ft?</b> Choose it in <b>Settings → Longest distance</b> and a test is complete after 20 and 25 ft. You get a league night pick marked <b>short range only</b>, and Trends keeps short range tests apart from full ones.</li>
+        <li><b>Indoors in bad weather, outdoors when you can:</b> <b>Settings → Distances</b> now has a <b>30 &amp; 35 ft</b> test next to 20 &amp; 25 ft and all four. Under your league night pick, Trends says when some distances are falling behind and about how many tests would even them out.</li>
+        <li><b>Fairer with uneven distances:</b> all-time 1st-putt % counts each distance equally, like the score, and the pick stays an <b>early guess</b> until every distance has enough putts.</li>
+        <li><b>Only have 25 ft?</b> A test can be complete after 20 and 25 ft. With only those you get a league night pick marked <b>short range only</b>, and Trends keeps short range tests apart from full ones.</li>
         <li><b>Clearer CSV exports</b> in Settings: <b>Current test: every putt</b> (was Export CSV) and <b>All tests: summary</b> (was Export history CSV), each with a note on what's inside.</li>
         <li><b>Export Trends to PDF</b> at the end of Trends: every statistic on that tab in a report you can share or print.</li>
         <li><b>Spit-out stats</b> in Trends: which putter spits out least, by distance and over time, and whether the difference is real. Each putter's ranking card shows its spit-outs too.</li>

@@ -442,7 +442,7 @@ function buildTrendsPDF(sessions) {
     f1(r.best), f1(r.worst), f1(r.last3), r.slope === null ? '–' : `${r.slope > -0.05 ? '+' : '-'}${Math.abs(r.slope).toFixed(1)}`,
     r.sd === null ? '–' : `±${f1(r.sd)}`, r.roundSd === null ? '–' : `±${Math.round(r.roundSd * 100)}%`, f1(r.feel), r.spits, per100(r.spits, r.pairs),
   ]));
-  small('Swing = how much the score varies between tests (points) and between rounds in a test (%); lower is steadier. Trend = points gained or lost per test, from 3 tests on. Best, worst, places, swing and trend use tests at least half finished.' + (ranked.some((r) => r.mixed) ? ` Short range tests (${SHORT_LABEL} only) and full tests aren't mixed: best, worst, last 3, swing between tests and trend use whichever kind the putter has more of.` : ''));
+  small('Swing = how much the score varies between tests (points) and between rounds in a test (%); lower is steadier. Trend = points gained or lost per test, from 3 tests on. Best, worst, places, swing and trend use tests at least half finished.' + (ranked.some((r) => r.mixed) ? ` Short range (${RANGES.short.label} only), long range (${RANGES.long.label} only) and full tests aren't mixed: best, worst, last 3, swing between tests and trend use whichever kind the putter has more of.` : ''));
 
   if (ranked.length > 1) {
     const rowsH = ranked.length * 19 + 14;
@@ -472,14 +472,14 @@ function buildTrendsPDF(sessions) {
 
     const sure = comparable(ranked).filter((r) => r.avg !== null && r.se !== null);
     if (sure.length > 1) {
-      const lead = sure[0], ready = sure.every((r) => r.pairs >= SURE_MIN_PAIRS);
+      const lead = sure[0], ready = sure.every((r) => r.evenPairs >= SURE_MIN_PAIRS - 1e-9);
       subhead('Is the leader really better?', '', 40);
-      if (!ready) para(`Shows once every putter has at least ${SURE_MIN_PAIRS} pairs logged.`, { color: RP.muted });
+      if (!ready) para(`Shows once every putter has at least ${SURE_MIN_PAIRS} pairs logged, spread over the distances.`, { color: RP.muted });
       else {
         for (const r of sure.slice(1)) {
           need(18);
           const gap = lead.avg - r.avg;
-          const verdict = gap > 0.05 ? sureText(sureness({ score: lead.avg, se: lead.se }, { score: r.avg, se: r.se }, Math.min(lead.pairs, r.pairs))) : '<b>dead even</b> so far';
+          const verdict = gap > 0.05 ? sureText(sureness({ score: lead.avg, se: lead.se }, { score: r.avg, se: r.se }, Math.min(lead.evenPairs, r.evenPairs), allTimePerTest(lead))) : '<b>dead even</b> so far';
           nameAt(lead, M + 4, y + 9, 76);
           doc.text(M + 82, y + 12, 'over', { size: 8, color: RP.muted });
           nameAt(r, M + 104, y + 9, 76);
@@ -559,7 +559,7 @@ function buildTrendsPDF(sessions) {
     });
     y = top + 160;
   }
-  if (mixedRanges(sessions)) small(`Solid lines = full tests. Dashed lines = short range tests (${SHORT_LABEL} only), which leave out the hardest putts, so compare them only with each other.`);
+  if (mixedRanges(sessions)) small(`${rangeLegend(sessions)}. Tests from different distances aren't equally hard, so compare each kind only with itself.`);
 
   /* ----- my putting ----- */
 
@@ -673,7 +673,7 @@ function buildTrendsPDF(sessions) {
       const x = M + j * (half + 24), o = overallFrom(t.molds);
       doc.text(x, y + 10, t.label || fmtDate(t.start), { size: 10, bold: true, max: half });
       doc.text(x, y + 21, [fmtDate(t.start), `${pct(o.made, o.putts)} made`, `${t.n}/${t.slots} pairs${t.n < t.slots ? (t.current ? ' so far' : ' (partial)') : ''}`,
-        isShortRange(t) && `${SHORT_LABEL} only`, t.rounds !== FULL_ROUNDS && plural(t.rounds, 'round'), t.end > t.start && fmtDuration(testTime(t))].filter(Boolean).join(' · '), { size: 7.5, color: RP.muted, max: half });
+        rangeOf(t) !== 'full' && `${RANGES[rangeOf(t)].label} only`, t.rounds !== FULL_ROUNDS && plural(t.rounds, 'round'), t.end > t.start && fmtDuration(testTime(t))].filter(Boolean).join(' · '), { size: 7.5, color: RP.muted, max: half });
       const at = [...DISTS.map((_, k) => 106 + k * 24), 203, 231, half];
       [...DISTS.map((d) => `${d} ft`), 'Total', '1st', 'Feel'].forEach((c, k) => doc.text(x + at[k], y + 33, c, { size: 7, color: RP.muted, align: 'right' }));
       [...t.molds].sort((a, b) => a.rank - b.rank).forEach((r, n) => {

@@ -5,7 +5,7 @@
    (default: 5 discs = 100 pairs). Data lives in localStorage.
    ========================================================= */
 
-const APP_VERSION = '1.21.0'; // keep in step with CACHE in sw.js
+const APP_VERSION = '1.22.0'; // keep in step with CACHE in sw.js
 const DEFAULT_MOLDS = [
   { name: 'JK Pro Aviar',        short: 'JK Aviar' },
   { name: 'KC Pro Aviar',        short: 'KC Aviar' },
@@ -14,10 +14,20 @@ const DEFAULT_MOLDS = [
   { name: 'Discraft Focus',      short: 'Focus' },
 ];
 const DISTS = [20, 25, 30, 35];
-const MAX_DIST_OPTIONS = [25, 35];              // longest distance of a test (25 = small rooms)
-const SHORT_DISTS = DISTS.filter((d) => d <= 25);
-const SHORT_LABEL = `${SHORT_DISTS[0]}–${SHORT_DISTS[SHORT_DISTS.length - 1]} ft`;
-const validMaxDist = (v) => (MAX_DIST_OPTIONS.includes(Number(v)) ? Number(v) : 35);
+// Which distances a test covers: all four, or only the near or far half (a small room / outdoors).
+const RANGES = {
+  full: { dists: DISTS, name: 'full range' },
+  short: { dists: DISTS.filter((d) => d <= 25), name: 'short range' },
+  long: { dists: DISTS.filter((d) => d > 25), name: 'long range' },
+};
+for (const q of Object.values(RANGES)) {
+  q.min = q.dists[0];
+  q.max = q.dists[q.dists.length - 1];
+  q.label = `${q.min}–${q.max} ft`;
+  q.words = `${q.dists.join(' and ')} ft`; // for the two halves: "20 and 25 ft"
+}
+// Settings keep the shortest and longest distance (minDist is new in v1.22). Anything else = all four.
+const rangeKey = (s) => Object.keys(RANGES).find((k) => s && RANGES[k].min === (Number(s.minDist) || DISTS[0]) && RANGES[k].max === Number(s.maxDist)) || 'full';
 const CYCLES = [1, 2, 3, 4, 5];   // every possible round ("Cycle" in the CSV)
 const FULL_ROUNDS = 5;             // full test: 5 rounds
 const QUICK_ROUNDS = 3;            // quick test: 3 rounds
@@ -44,10 +54,11 @@ const slotKey = (m, d, c) => `${m}-${d}-${c}`;
 const pairPts = (e) => (e.p1 ? 2 : 0) + (e.p2 ? 1 : 0);
 const pct = (num, den) => (den ? Math.round((num / den) * 100) + '%' : '–');
 const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-// Everything below depends on this test's rounds (2, 3 or 5) and longest distance (25 or 35 ft).
+// Everything below depends on this test's rounds (2, 3 or 5) and distances (20–25, 30–35 or 20–35 ft).
 const rounds = () => S.settings.rounds;
 const cycles = () => CYCLES.slice(0, rounds());
-const testDists = () => DISTS.filter((d) => d <= S.settings.maxDist);
+const testRange = () => rangeKey(S.settings);
+const testDists = () => RANGES[testRange()].dists;
 const slotsPerMold = () => testDists().length * rounds();  // 20 full · 12 quick
 const maxPerDist = () => rounds() * 3;               // 15 full · 9 quick
 const maxTotal = () => maxPerDist() * testDists().length;  // 60 full · 36 quick
@@ -148,6 +159,7 @@ function advance() {
 // history, settings and the disc list survive "New test"; everything else is per-test.
 function defaultState(history = [], settings = null, molds = DEFAULT_MOLDS) {
   const starts = randomStarts(molds.length);
+  const first = RANGES[rangeKey(settings)].min;
   return {
     version: 3,
     created: new Date().toISOString(),
@@ -156,8 +168,8 @@ function defaultState(history = [], settings = null, molds = DEFAULT_MOLDS) {
     starts,
     entries: {},
     feel: molds.map(blankFeel),
-    settings: settings || { autoAdvance: true, order: 'walk', defaultsV: 2, keepAwake: true, seenVersion: '', includeCurrent: false, autoMax: true, rounds: FULL_ROUNDS, maxDist: 35, orient: 'landscape', hand: 'right' },
-    sel: { m: starts[DISTS[0]][0], d: DISTS[0], c: 1 },
+    settings: settings || { autoAdvance: true, order: 'walk', defaultsV: 2, keepAwake: true, seenVersion: '', includeCurrent: false, autoMax: true, rounds: FULL_ROUNDS, minDist: 20, maxDist: 35, orient: 'landscape', hand: 'right' },
+    sel: { m: starts[first][0], d: first, c: 1 },
     finishedAt: null, // time of the last putt once every slot is filled (stops the timer)
     pausedAt: null,   // when the clock was paused, while it is paused
     pauses: [],       // finished pauses of this test: [from, to]
@@ -256,10 +268,10 @@ function normalize(raw, keepUndo) {
   if (raw.testId) out.testId = String(raw.testId);
   out.starts = cleanStarts(raw.starts, n) || out.starts;
   const maxRound = validRounds(raw.settings && raw.settings.rounds);
-  const maxDist = validMaxDist(raw.settings && raw.settings.maxDist);
+  const range = RANGES[rangeKey(raw.settings)];
   for (const e of Object.values(raw.entries || {})) {
     const ce = e && cleanEntry(e, n);
-    if (ce && ce.c <= maxRound && ce.d <= maxDist) out.entries[slotKey(ce.m, ce.d, ce.c)] = ce;
+    if (ce && ce.c <= maxRound && range.dists.includes(ce.d)) out.entries[slotKey(ce.m, ce.d, ce.c)] = ce;
   }
   if (Array.isArray(raw.feel)) {
     raw.feel.slice(0, n).forEach((f, i) => {
@@ -285,7 +297,8 @@ function normalize(raw, keepUndo) {
     out.settings.includeCurrent = raw.settings.includeCurrent === true;
     out.settings.autoMax = raw.settings.autoMax !== false;
     out.settings.rounds = maxRound;
-    out.settings.maxDist = maxDist;
+    out.settings.minDist = range.min;
+    out.settings.maxDist = range.max;
     out.settings.orient = ['landscape', 'portrait', 'any'].includes(raw.settings.orient) ? raw.settings.orient : 'landscape';
     out.settings.hand = raw.settings.hand === 'left' ? 'left' : 'right';
   }
@@ -294,7 +307,7 @@ function normalize(raw, keepUndo) {
     out.sel = { m: Number(s.m), d: Number(s.d), c: Number(s.c) };
   }
   if (out.sel.c > out.settings.rounds) out.sel.c = 1;
-  if (out.sel.d > out.settings.maxDist) out.sel.d = DISTS[0];
+  if (!range.dists.includes(out.sel.d)) out.sel.d = range.min;
   if (raw.finishedAt) out.finishedAt = num(raw.finishedAt) || null;
   if (raw.pausedAt) out.pausedAt = num(raw.pausedAt) || null;
   if (Array.isArray(raw.pauses)) {
@@ -644,7 +657,7 @@ function renderStandings() {
     ? `<h3 class="chart-title">Is the leader really better? <small>this test only</small></h3>${rankSureHtml(est)}<p class="fine">Based only on the putts in this test. One test is rarely enough. Trends pools all your saved tests.</p>`
     : '';
 
-  $('distLegend').innerHTML = testDists().map((d, i) => `<span><i style="background:${DIST_COLORS[i]}"></i>${d} ft</span>`).join('');
+  $('distLegend').innerHTML = testDists().map((d) => `<span><i style="background:${DIST_COLORS[DISTS.indexOf(d)]}"></i>${d} ft</span>`).join('');
   $('chartTotal').innerHTML = stackedChart(ranked);
   $('chartFirst').innerHTML = firstPctChart(ranked);
 
@@ -680,7 +693,7 @@ function stackedChart(ranked) {
     const y = CH.top + i * CH.row + (CH.row - CH.bar) / 2;
     svg += `<text x="${CH.label - 6}" y="${y + CH.bar / 2 + 4}" text-anchor="end">${esc(s.mold.short)}</text>`;
     let cx = CH.label;
-    const segs = testDists().map((d, di) => ({ d, di, v: s.byDist[d] })).filter((g) => g.v > 0);
+    const segs = testDists().map((d) => ({ d, di: DISTS.indexOf(d), v: s.byDist[d] })).filter((g) => g.v > 0);
     segs.forEach((g, gi) => {
       const full = x(g.v);
       const w = gi < segs.length - 1 ? Math.max(full - 2, 1) : full; // 2px surface gap between segments
@@ -851,18 +864,19 @@ function discRoundSd(r) {
 // least half its slots were logged: a 4-pair partial test is too small to mean much.
 const solidTest = (h) => h.n >= h.slots * 0.5;
 
-// A test with putts from 20–25 ft only. It leaves out the hard putts, so its scores look better
-// and are only compared with other short range tests. Worked out from the putts themselves, so it
-// also covers full tests that were saved after 25 ft.
-function isShortRange(h) {
-  const n = (ds) => h.molds.reduce((a, r) => a + ds.reduce((b, d) => b + r.nByDist[d], 0), 0);
-  return n(SHORT_DISTS) > 0 && n(DISTS.filter((d) => !SHORT_DISTS.includes(d))) === 0;
+// Which distances a saved test's putts came from: 'short' (20–25 ft only), 'long' (30–35 ft only)
+// or 'full'. Without the hard putts scores look better, and without the easy ones worse, so whole
+// tests are only compared with their own kind. Worked out from the putts themselves, so it also
+// covers full tests that were saved after 25 ft.
+function rangeOf(h) {
+  const has = (k) => h.molds.some((r) => RANGES[k].dists.some((d) => r.nByDist[d] > 0));
+  return has('short') === has('long') ? 'full' : has('short') ? 'short' : 'long';
 }
-const mixedRanges = (tests) => tests.some(isShortRange) && !tests.every(isShortRange);
-// Like with like: when there are both kinds, keep the one there are more of (a tie keeps full tests).
+const rangesIn = (tests) => Object.keys(RANGES).filter((k) => tests.some((h) => rangeOf(h) === k));
+const mixedRanges = (tests) => rangesIn(tests).length > 1;
+// Like with like: keep the kind there are most of (a tie keeps full tests, then short range).
 function sameRange(tests) {
-  const short = tests.filter(isShortRange), full = tests.filter((h) => !isShortRange(h));
-  return short.length > full.length ? short : full;
+  return rangesIn(tests).map((k) => tests.filter((h) => rangeOf(h) === k)).reduce((a, q) => (q.length > a.length ? q : a), []);
 }
 // Most points a disc could score in a saved test.
 const discMax = (h) => Math.min(DISTS.length, Math.max(1, Math.round(h.slots / (h.molds.length * h.rounds || 1)))) * h.rounds * 3;
@@ -891,9 +905,19 @@ function discEstimate(agg, dists = DISTS) {
   return { score: (sum / ds.length) * (NORM_TOTAL / 3), se: (Math.sqrt(v) / ds.length) * (NORM_TOTAL / 3), missing: dists.length - ds.length };
 }
 
+// How many evenly spread pairs these are worth. Each distance counts equally in the score, so the
+// distance with the fewest putts limits how sure it can be: 100 pairs from 20 ft and 2 from 35 ft
+// tell you little more than 4 of each.
+function evenPairs(agg, dists = DISTS) {
+  const ds = dists.filter((d) => agg.nByDist[d] > 0);
+  return ds.length ? ds.length ** 2 / ds.reduce((a, d) => a + 1 / agg.nByDist[d], 0) : 0;
+}
+// 1st-putt % with each distance counting equally, like the score.
+const evenFirst = (agg, dists = DISTS) => mean(dists.filter((d) => agg.nByDist[d] > 0).map((d) => agg.firstByDist[d] / agg.nByDist[d]));
+
 // How sure we are that disc a is better than disc b, and roughly how many more full
 // tests would make it 95% clear.
-function sureness(a, b, pairsSoFar) {
+function sureness(a, b, pairsSoFar, perTest = slotsPerMold()) {
   const diff = a.score - b.score;
   const se = Math.sqrt(a.se ** 2 + b.se ** 2);
   if (!se) return null;
@@ -901,7 +925,6 @@ function sureness(a, b, pairsSoFar) {
   const p = normCdf(z);
   let more = null;
   if (z > 0 && z < 1.645) {
-    const perTest = slotsPerMold();
     more = Math.ceil((pairsSoFar * ((1.645 / z) ** 2 - 1)) / perTest);
   }
   return { diff, p, z, more };
@@ -924,7 +947,7 @@ function allTimeStats(sessions, ents) {
     const played = recs.filter(Boolean);
     const solidIdx = recs.map((r, i) => (r && counts(sessions[i]) ? i : -1)).filter((i) => i >= 0);
     const solid = solidIdx.map((i) => recs[i]);
-    // score per test: short range and full tests aren't mixed
+    // score per test: short range, long range and full tests aren't mixed
     const solidTests = solidIdx.map((i) => sessions[i]);
     const alike = new Set(sameRange(solidTests));
     const scoreIdx = solidIdx.filter((i) => alike.has(sessions[i]));
@@ -934,8 +957,12 @@ function allTimeStats(sessions, ents) {
     const agg = { nByDist: {}, byDist: {}, firstByDist: {} };
     for (const d of DISTS) for (const k of Object.keys(agg)) agg[k][d] = played.reduce((a, r) => a + r[k][d], 0);
     const est = discEstimate(agg);
-    const near = discEstimate(agg, SHORT_DISTS);
-    const nearPairs = SHORT_DISTS.reduce((a, d) => a + agg.nByDist[d], 0);
+    // the same from 20 and 25 ft (or 30 and 35 ft) only, or null if it hasn't been thrown from both
+    const half = (k) => {
+      const ds = RANGES[k].dists, e = discEstimate(agg, ds);
+      return e.score === null || e.missing ? null
+        : { avg: e.score, se: e.se, pairs: ds.reduce((a, d) => a + agg.nByDist[d], 0), evenPairs: evenPairs(agg, ds), firstPct: evenFirst(agg, ds) };
+    };
     let slope = null; // weighted least-squares slope of score over test number = points gained per test
     const pts = scoreIdx.map((i) => [i, sessionMetric(recs[i], 'total'), recs[i].n]);
     if (pts.length > 2) {
@@ -962,17 +989,16 @@ function allTimeStats(sessions, ents) {
       wins: solid.filter((r) => r.rank === 1).length,
       avgRank: solid.length ? solid.reduce((a, r) => a + r.rank, 0) / solid.length : null,
       avg: est.score, se: est.se, missing: est.missing,
-      // the same from 20 and 25 ft only, or null if it hasn't been thrown from both
-      short: near.score === null || near.missing ? null
-        : { avg: near.score, se: near.se, pairs: nearPairs, firstPct: SHORT_DISTS.reduce((a, d) => a + agg.firstByDist[d], 0) / nearPairs },
+      evenPairs: evenPairs(agg),
+      short: half('short'), long: half('long'),
       mixed: mixedRanges(solidTests), // best, worst, swing and trend cover only one kind of test
       scoreTests: scores.length,
-      perTestShort: scoreIdx.length > 0 && isShortRange(sessions[scoreIdx[0]]),
+      perTestRange: scoreIdx.length ? rangeOf(sessions[scoreIdx[0]]) : 'full',
       testAvg: mean(scores), sd: sdev(scores), slope,
       best: scores.length ? Math.max(...scores) : null,
       worst: scores.length ? Math.min(...scores) : null,
       last3: last3.length ? mean(last3) : null,
-      firstPct: n ? sum('first') / n : null,
+      firstPct: evenFirst(agg),
       spits: sum('spits'),
       missed: n * 2 - sum('first') - sum('second'),
       feel: mean(feels),
@@ -1184,11 +1210,11 @@ const SURE_MIN_PAIRS = 10;
 function rankSureHtml(list) {
   const ok = list.filter((r) => r.score !== null && r.se !== null);
   if (ok.length < 2) return '';
-  if (ok.some((r) => r.pairs < SURE_MIN_PAIRS)) return `<p class="fine">Shows once every disc has at least ${SURE_MIN_PAIRS} pairs logged.</p>`;
+  if (ok.some((r) => r.pairs < SURE_MIN_PAIRS - 1e-9)) return `<p class="fine">Shows once every disc has at least ${SURE_MIN_PAIRS} pairs logged, spread over the distances.</p>`;
   const lead = ok[0];
   return `<ul class="sure-list">${ok.slice(1).map((r) => {
     const gap = lead.score - r.score;
-    const q = sureness(lead, r, Math.min(lead.pairs, r.pairs));
+    const q = sureness(lead, r, Math.min(lead.pairs, r.pairs), lead.perTest);
     return `<li><span><i class="chip" style="background:${lead.color}"></i>${esc(lead.name)} over <i class="chip" style="background:${r.color}"></i>${esc(r.name)} <small>${gap > 0.05 ? `by ${gap.toFixed(1)} pts` : 'level'}</small></span><span>${gap > 0.05 ? sureText(q) : '<b class="sure-no">dead even</b> so far'}</span></li>`;
   }).join('')}</ul>`;
 }
@@ -1197,30 +1223,54 @@ function rankSureHtml(list) {
 const distKey = (r) => DISTS.filter((d) => r.distPct[d].n).join();
 const comparable = (ranked) => ranked.filter((r) => distKey(r) === distKey(ranked[0]));
 // Which tests a disc's best, worst, swing and trend come from, when it has been in both kinds.
-const rangeNote = (r) => `from its ${r.scoreTests} ${r.perTestShort ? 'short range' : 'full range'} test${r.scoreTests === 1 ? '' : 's'}`;
+// Pairs one more test (at the current length) adds for a disc, from the distances its score covers.
+const allTimePerTest = (r) => (DISTS.length - r.missing) * rounds();
+const rangeNote = (r) => `from its ${r.scoreTests} ${RANGES[r.perTestRange].name} test${r.scoreTests === 1 ? '' : 's'}`;
 
 // Which putter to throw at the next league night: the best all-time score among the discs
 // in the current list that have been thrown from every distance (a disc only thrown from
-// 20 ft would look too good). Until two discs have been, it falls back to 20 and 25 ft only.
-// Close rivals are the ones it isn't clearly better than.
+// 20 ft would look too good). Until two discs have been, it falls back to 20 and 25 ft only,
+// or to 30 and 35 ft only. Close rivals are the ones it isn't clearly better than.
 function leaguePick(ranked) {
-  const full = pickFrom(ranked);
-  if (full.pick) return full;
-  const near = pickFrom(ranked.map((r) => ({ ...r, ...(r.short || { avg: null }), missing: 0 })).sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1)));
-  return near.pick ? { ...near, short: true } : full;
+  const full = pickFrom(ranked), balance = distanceBalance(ranked);
+  if (full.pick) return { ...full, balance };
+  for (const only of ['short', 'long']) {
+    const q = pickFrom(ranked.map((r) => ({ ...r, ...(r[only] || { avg: null }), missing: 0 })).sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1)));
+    if (q.pick) return { ...q, only, balance };
+  }
+  return { ...full, balance };
+}
+
+// Has one half of the distances been thrown a lot more than the other (a winter of 20 and 25 ft)?
+// Says which half to throw next and how many tests of it would catch up, or null if they are
+// within half a test of each other. Counts the discs in the current list only.
+function distanceBalance(ranked) {
+  const listed = ranked.filter((r) => S.molds.some((m) => m.name === r.ent.name));
+  const count = (k) => listed.reduce((a, r) => a + RANGES[k].dists.reduce((b, d) => b + r.distPct[d].n, 0), 0);
+  const short = count('short'), long = count('long');
+  const tests = Math.round(Math.abs(short - long) / (S.molds.length * 2 * rounds()));
+  if (!tests) return null;
+  const next = short > long ? 'long' : 'short';
+  return { next, tests, most: Math.max(short, long), least: Math.min(short, long) };
+}
+
+function balanceText({ next, tests, most, least }) {
+  const other = next === 'long' ? 'short' : 'long';
+  return `You have ${most} pairs from ${RANGES[other].words} but ${least || 'none'} from ${RANGES[next].words}. Each distance counts equally in the score, so ${
+    next === 'long' ? 'when you can putt outdoors, throw only' : 'next time, throw only'} ${RANGES[next].words} (Settings → Distances). About ${tests} test${tests === 1 ? '' : 's'} of ${rounds()} rounds would even it out.`;
 }
 
 function pickFrom(ranked) {
-  const listed = S.molds.map((m) => ranked.find((r) => r.ent.name === m.name) || { ent: { name: m.name, short: m.short }, pairs: 0, avg: null });
+  const listed = S.molds.map((m) => ranked.find((r) => r.ent.name === m.name) || { ent: { name: m.name, short: m.short }, pairs: 0, evenPairs: 0, avg: null });
   const isReady = (r) => r.avg !== null && !r.missing;
   const ready = ranked.filter((r) => listed.includes(r) && isReady(r));
   const waiting = listed.filter((r) => !isReady(r));
   if (ready.length < 2) return { pick: null, ready, waiting };
   const [pick, ...others] = ready;
   const est = (r) => ({ score: r.avg, se: r.se });
-  const rivals = others.map((r) => ({ r, p: sureness(est(pick), est(r), Math.min(pick.pairs, r.pairs)).p }));
+  const rivals = others.map((r) => ({ r, p: sureness(est(pick), est(r), Math.min(pick.evenPairs, r.evenPairs)).p }));
   const toughest = rivals.reduce((a, q) => (q.p < a.p ? q : a));
-  const early = ready.some((r) => r.pairs < SURE_MIN_PAIRS);
+  const early = ready.some((r) => r.evenPairs < SURE_MIN_PAIRS - 1e-9);
   const level = early ? 'early' : toughest.p >= 0.95 ? 'clear' : toughest.p >= 0.8 ? 'likely' : 'close';
   const close = rivals.filter((q) => q.p < 0.8);
   // feel settles close calls, as on the Feel tab
@@ -1239,12 +1289,12 @@ const PICK_LEVELS = {
 function leaguePickText(q) {
   const names = (list) => list.map((r) => esc(r.ent.short)).join(', ');
   if (!q.pick) {
-    return { label: 'No pick yet', cls: '', notes: [], why: `It needs at least two putters from your disc list thrown from the same distances: at least 20 and 25 ft, or all four for a full pick. ${
+    return { label: 'No pick yet', cls: '', notes: q.balance ? [balanceText(q.balance)] : [], why: `It needs at least two putters from your disc list thrown from the same distances: 20 and 25 ft, or 30 and 35 ft, or all four for a full pick. ${
       q.ready.length ? `So far only ${names(q.ready)} has been.` : 'Finish a test and save it to Trends to get one.'}` };
   }
   const { pick, toughest, level, close, feelsBetter } = q;
   const [name, cls] = PICK_LEVELS[level];
-  const label = q.short ? `${name}, short range only` : name;
+  const label = q.only ? `${name}, ${RANGES[q.only].name} only` : name;
   const sure = Math.round(toughest.p * 100);
   const rival = esc(toughest.r.ent.short);
   const why = {
@@ -1254,10 +1304,12 @@ function leaguePickText(q) {
     early: 'It has your best score, but there are too few putts to trust it yet. Save another test to firm it up.',
   }[level];
   const notes = [];
-  if (q.short) notes.push(`Based on your putts from ${SHORT_DISTS.join(' and ')} ft. The best putter up close may not be the best from farther out, so putt from 30 and 35 ft too when you have the room.`);
+  if (q.only === 'short') notes.push('Based on your putts from 20 and 25 ft. The best putter up close may not be the best from farther out, so putt from 30 and 35 ft too when you have the room.');
+  if (q.only === 'long') notes.push('Based on your putts from 30 and 35 ft. The best putter from farther out may not be the best up close, so putt from 20 and 25 ft too.');
   if (feelsBetter && level !== 'early') notes.push(`${esc(feelsBetter.r.ent.short)} feels better to you (${feelsBetter.r.feel.toFixed(1)} vs ${pick.feel.toFixed(1)} out of 5), so it's a fair pick too.`);
-  if (q.waiting.length) notes.push(`Not compared yet, needs putts from ${q.short ? SHORT_DISTS.join(' and ') + ' ft' : 'every distance'}: ${names(q.waiting)}.`);
+  if (q.waiting.length) notes.push(`Not compared yet, needs putts from ${q.only ? RANGES[q.only].words : 'every distance'}: ${names(q.waiting)}.`);
   if (q.retired) notes.push(`${esc(q.retired.ent.short)} scored higher (${f1(q.retired.avg)}) but isn't in your disc list any more.`);
+  if (q.balance) notes.push(balanceText(q.balance));
   return { label, cls, why, notes };
 }
 
@@ -1265,7 +1317,8 @@ function leaguePickHtml(ranked) {
   const q = leaguePick(ranked);
   const { pick } = q;
   const { label, cls, why, notes } = leaguePickText(q);
-  if (!pick) return `<p><b>${label}.</b> ${why}</p>`;
+  const small = notes.map((t) => `<p class="fine">${t}</p>`).join('');
+  if (!pick) return `<p><b>${label}.</b> ${why}</p>${small}`;
   return `
     <div class="pick-name"><i class="chip" style="background:${pick.ent.color}"></i>${esc(pick.ent.name)}</div>
     <p><b class="${cls}">${label}.</b> ${why}</p>
@@ -1274,7 +1327,7 @@ function leaguePickHtml(ranked) {
       <div class="split"><span>1st putts made</span>${p0(pick.firstPct)}<span>${pick.pairs} thrown</span></div>
       <div class="split"><span>Next best</span>${f1(q.ready[1].avg)}<span>${esc(q.ready[1].ent.short)}</span></div>
     </div>
-    ${notes.map((t) => `<p class="fine">${t}</p>`).join('')}`;
+    ${small}`;
 }
 
 /* ---------------- spit-outs ---------------- */
@@ -1397,9 +1450,9 @@ function myTotals(sessions) {
   const all = overallFrom(sessions.flatMap((h) => h.molds));
   const perTest = sessions.map((h) => { const o = overallFrom(h.molds); return { h, v: o.putts ? o.made / o.putts : null }; }).filter((q) => q.v !== null);
   const extras = [];
-  // short range tests look better than full ones, so per-test figures compare one kind at a time
+  // short range tests look better than full ones and long range ones worse, so per-test figures compare one kind at a time
   const mixed = mixedRanges(perTest.map((q) => q.h));
-  const kind = (h) => (mixed ? ` · ${isShortRange(h) ? 'short range' : 'full range'} tests only` : '');
+  const kind = (h) => (mixed ? ` · ${RANGES[rangeOf(h)].name} tests only` : '');
   const alike = (list) => { const keep = new Set(sameRange(list.map((q) => q.h))); return list.filter((q) => keep.has(q.h)); };
   if (perTest.length) {
     const vals = perTest.map((q) => q.v);
@@ -1409,7 +1462,7 @@ function myTotals(sessions) {
     extras.push(['Tests', perTest.length, `${all.putts} putts total`]);
     extras.push(['Best test', p0(bestT.v), esc(bestT.h.label || fmtDate(bestT.h.start)) + (solidT.length && solidT.length < perTest.length ? ' · tests under half done skipped' : '') + kind(bestT.h)]);
     extras.push(['Latest test', p0(last.v), (last.h.current ? 'current, unsaved' : esc(last.h.label || fmtDate(last.h.start))) + (last.h.n < last.h.slots ? ` · ${last.h.n}/${last.h.slots} pairs` : '')]);
-    const before = perTest.slice(0, -1).filter((q) => isShortRange(q.h) === isShortRange(last.h));
+    const before = perTest.slice(0, -1).filter((q) => rangeOf(q.h) === rangeOf(last.h));
     if (before.length) {
       const o = overallFrom(before.flatMap((q) => q.h.molds));
       const prevAvg = o.made / o.putts;
@@ -1452,6 +1505,9 @@ function myTotals(sessions) {
     const den = dpts.reduce((a, q) => a + q.n * (q.d - mx) ** 2, 0);
     const slope = den ? dpts.reduce((a, q) => a + q.n * (q.d - mx) * (q.v - my), 0) / den : 0;
     extras.push(['Distance drop-off', `${Math.round(-slope * 5 * 100)}%`, 'make % lost per 5 ft (all distances)']);
+    // the plain total leans towards wherever most putts were from
+    const ns = dpts.map((q) => q.n);
+    if (Math.max(...ns) > 1.1 * Math.min(...ns)) extras.push(['Distances evened out', p0(mean(dpts.map((q) => q.v))), `of putts made, if you'd putted equally often from ${dpts.map((q) => q.d).join(', ')} ft`]);
   }
   const mo = momentum(sessions);
   if (mo) {
@@ -1511,7 +1567,7 @@ function renderTrends() {
     </details>`;
   }).join('');
 
-  $('rankSure').innerHTML = rankSureHtml(comparable(ranked).map((r) => ({ name: r.ent.short, color: r.ent.color, score: r.avg, se: r.se, pairs: r.pairs })));
+  $('rankSure').innerHTML = rankSureHtml(comparable(ranked).map((r) => ({ name: r.ent.short, color: r.ent.color, score: r.avg, se: r.se, pairs: r.evenPairs, perTest: allTimePerTest(r) })));
   renderSpits(sessions, ranked, all);
   renderWhen(sessions);
 
@@ -1525,13 +1581,13 @@ function renderTrends() {
     ? [{ name: '__me', short: 'All discs (you)', color: '#f2f4f7' }]
     : ents.filter((e) => ranked.some((r) => r.ent === e));
   $('trendLegend').innerHTML = shown.map((e) => `<span><i style="background:${e.color}"></i>${esc(e.short)}</span>`).join('') +
-    (splitsRange(metric) && mixedRanges(sessions) ? RANGE_LEGEND : '');
+    (splitsRange(metric) && mixedRanges(sessions) ? `<span>${rangeLegend(sessions)}</span>` : '');
   $('chartTrend').innerHTML = sessions.length ? trendChart(sessions, shown, metric) : '<p class="fine">Nothing to chart yet.</p>';
 
   const need = (msg) => `<p class="fine">${msg}</p>`;
   $('chartDistTrend').innerHTML = sessions.length ? distTrendChart(sessions) : need('Nothing to chart yet.');
   $('distTrendLegend').innerHTML = sessions.length ? `<span><i style="background:#f2f4f7"></i>All distances</span>` +
-    DISTS.map((d, i) => `<span><i style="background:${DIST_COLORS[i]}"></i>${d} ft</span>`).join('') + (mixedRanges(sessions) ? RANGE_LEGEND : '') : '';
+    DISTS.map((d, i) => `<span><i style="background:${DIST_COLORS[i]}"></i>${d} ft</span>`).join('') + (mixedRanges(sessions) ? `<span>${rangeLegend(sessions)}</span>` : '') : '';
   $('chartRounds').innerHTML = rr.length ? roundChart(rr) : need('Shows once you save a test with this version (round-by-round results are saved from v1.7 on).');
   $('chartConsistency').innerHTML = ranked.length ? consistencyChart(ranked) : need('Nothing to chart yet.');
   $('chartHeat').innerHTML = ranked.length ? heatChart(ranked) : need('Nothing to chart yet.');
@@ -1545,7 +1601,7 @@ function renderTrends() {
     return `<li><details class="session">
       <summary>
         <span class="log-main">${esc(h.label || fmtDate(h.start))}</span>
-        <span class="log-sub">${fmtDate(h.start)} · ${h.n}/${h.slots}${h.n < h.slots ? ' (partial)' : ''} · You ${(() => { const o = overallFrom(h.molds); return pct(o.made, o.putts); })()} made · Winner ${w ? sn(w) + ' ' + w.total + '/' + discMax(h) : '–'}${isShortRange(h) ? ` · ${SHORT_LABEL} only` : ''}${h.rounds !== FULL_ROUNDS ? ` · ${h.rounds} rounds` : ''}${h.end > h.start ? ' · ' + fmtDuration(testTime(h)) : ''}</span>
+        <span class="log-sub">${fmtDate(h.start)} · ${h.n}/${h.slots}${h.n < h.slots ? ' (partial)' : ''} · You ${(() => { const o = overallFrom(h.molds); return pct(o.made, o.putts); })()} made · Winner ${w ? sn(w) + ' ' + w.total + '/' + discMax(h) : '–'}${rangeOf(h) !== 'full' ? ` · ${RANGES[rangeOf(h)].label} only` : ''}${h.rounds !== FULL_ROUNDS ? ` · ${h.rounds} rounds` : ''}${h.end > h.start ? ' · ' + fmtDuration(testTime(h)) : ''}</span>
       </summary>
       <table class="stand-table">
         <thead><tr><th>Disc</th>${DISTS.map((d) => `<th>${d}</th>`).join('')}<th>Total</th><th>1st</th><th>Feel</th></tr></thead>
@@ -1568,14 +1624,17 @@ function trendValue(h, ent, metric) {
   return sessionMetric(h.molds.find((x) => x.name === ent.name), metric);
 }
 
-// Metrics over all distances jump between short range and full tests, so each kind gets its own
-// line: solid for full tests, dashed for short range. A single distance stays one line.
+// Metrics over all distances jump between short range, long range and full tests, so each kind
+// gets its own line. A single distance stays one line.
 const splitsRange = (metric) => ['total', 'first', 'me'].includes(metric);
-const RANGE_LEGEND = `<span>Solid line = full tests · dashed = short range tests (${SHORT_LABEL} only)</span>`;
+const RANGE_LINES = { full: ['solid'], short: ['dashed', '5 4'], long: ['dotted', '1 5'] };
+const rangeLegend = (sessions) => 'Lines: ' + rangesIn(sessions).map((k) => `${RANGE_LINES[k][0]} = ${k === 'full' ? 'full tests' : `${RANGES[k].label} only`}`).join(' · ');
 function byRange(sessions, series) {
   if (!mixedRanges(sessions)) return [series];
-  const only = (short) => series.vals.map((v, i) => (isShortRange(sessions[i]) === short ? v : null));
-  return [{ ...series, vals: only(false), join: true }, { ...series, vals: only(true), join: true, dash: '5 4' }];
+  return rangesIn(sessions).map((k) => ({
+    ...series, join: true, dash: RANGE_LINES[k][1],
+    vals: series.vals.map((v, i) => (rangeOf(sessions[i]) === k ? v : null)),
+  }));
 }
 
 // Shared line chart: one point per saved test, any number of series.
@@ -1615,14 +1674,14 @@ function lineChart({ labels, series, yMax, ticks, fmt, tipHead }) {
 }
 
 const testLabel = (h) => (h.current ? 'Now' : fmtShort(h.start));
-const testTip = (h) => `<b>${esc(h.label || fmtDate(h.start))}</b>${h.n < h.slots ? ` <small>(${h.n}/${h.slots})</small>` : ''}${isShortRange(h) ? ` <small>${SHORT_LABEL} only</small>` : ''}`;
+const testTip = (h) => `<b>${esc(h.label || fmtDate(h.start))}</b>${h.n < h.slots ? ` <small>(${h.n}/${h.slots})</small>` : ''}${rangeOf(h) !== 'full' ? ` <small>${RANGES[rangeOf(h)].label} only</small>` : ''}`;
 const pctFmt = (v, axis) => (axis ? v + '%' : Math.round(v) + '%');
 
 function trendChart(sessions, ents, metric) {
   const isPts = metric === 'total';
   const series = ents.flatMap((ent) => {
     const line = { label: ent.short, color: ent.color, vals: sessions.map((h) => trendValue(h, ent, metric)) };
-    return splitsRange(metric) ? byRange(sessions, line) : [{ ...line, join: mixedRanges(sessions) }]; // 30 and 35 ft skip short range tests
+    return splitsRange(metric) ? byRange(sessions, line) : [{ ...line, join: mixedRanges(sessions) }]; // a distance skips the tests without it
   });
   return lineChart({
     labels: sessions.map(testLabel), series,
@@ -1922,9 +1981,9 @@ function setupFeel() {
 
 // Make the test smaller: delete the pairs in slots it no longer has (asks first).
 // gone(slot) says which; back = where the selection goes instead. False = cancelled.
-function dropSlots(gone, back, question, where) {
+function dropSlots(gone, back, question, where, tip = '') {
   const extra = Object.values(S.entries).filter(gone);
-  if (extra.length && !confirm(`${question}\n\n${extra.length} pair${extra.length === 1 ? '' : 's'} already logged ${where} will be deleted.`)) {
+  if (extra.length && !confirm(`${question}\n\n${extra.length} pair${extra.length === 1 ? '' : 's'} already logged ${where} will be deleted.${tip}`)) {
     renderRoundsSwitch();
     return false;
   }
@@ -1937,12 +1996,16 @@ function dropSlots(gone, back, question, where) {
   return true;
 }
 
-// Longest distance: 35 ft (all four) or 25 ft (20 and 25 ft only, for a small room).
-function setMaxDist(ft) {
-  if (ft === S.settings.maxDist) return;
-  if (ft < S.settings.maxDist && !dropSlots((s) => s.d > ft, { d: DISTS[0] }, `Switch to ${ft} ft at most?`, `from ${DISTS.filter((d) => d > ft).join(' and ')} ft`)) return;
-  S.settings.maxDist = ft;
-  if (S.sel.d > ft || selectedEntry()) S.sel = firstEmpty() || { ...S.sel, d: Math.min(S.sel.d, ft) };
+// Distances of the test: 'short' (20 and 25 ft, indoors), 'long' (30 and 35 ft, outdoors) or 'full'.
+function setRange(k) {
+  if (k === testRange()) return;
+  const { dists, min, max } = RANGES[k];
+  const dropped = DISTS.filter((d) => !dists.includes(d));
+  if (dropped.length && !dropSlots((s) => !dists.includes(s.d), { d: min }, `Switch to ${RANGES[k].words} only?`, `from ${dropped.join(' and ')} ft`,
+    '\n\nTo keep them, cancel and save this test to Trends first.')) return;
+  S.settings.minDist = min;
+  S.settings.maxDist = max;
+  if (!dists.includes(S.sel.d) || selectedEntry()) S.sel = firstEmpty() || { ...S.sel, d: dists.includes(S.sel.d) ? S.sel.d : min };
   draft.spitKey = null; // it belonged to the slot selected before
   save();
   renderAll();
@@ -1968,8 +2031,8 @@ function renderRoundsSwitch() {
     const r = Number(el.dataset.for);
     el.textContent = `${S.molds.length * testDists().length * r} pairs`;
   });
-  document.querySelectorAll('[data-maxdist]').forEach((b) => {
-    b.setAttribute('aria-checked', Number(b.dataset.maxdist) === S.settings.maxDist);
+  document.querySelectorAll('[data-range]').forEach((b) => {
+    b.setAttribute('aria-checked', b.dataset.range === testRange());
   });
 }
 
@@ -1977,8 +2040,8 @@ function setupRounds() {
   document.addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-rounds]');
     if (b) setRounds(Number(b.dataset.rounds));
-    const far = ev.target.closest('[data-maxdist]');
-    if (far) setMaxDist(Number(far.dataset.maxdist));
+    const range = ev.target.closest('[data-range]');
+    if (range) setRange(range.dataset.range);
   });
 }
 
@@ -2082,7 +2145,7 @@ function applyLineup(newMolds, from) {
   S.starts = randomStarts(newMolds.length);
   const keep = toNew[S.sel.m];
   if (keep >= 0) S.sel = { ...S.sel, m: keep };
-  else S.sel = firstEmpty() || { m: 0, d: DISTS[0], c: 1 };
+  else S.sel = firstEmpty() || { m: 0, d: testDists()[0], c: 1 };
   save();
   renderSettings();
   renderEntry();
@@ -2494,7 +2557,7 @@ function mergeRemote(data) {
     for (const e of list) {
       const key = slotKey(e.m, e.d, e.c);
       const mine = S.entries[key];
-      if (!sameDiscs || e.c > rounds() || e.d > S.settings.maxDist || (mine && (mine.p1 !== e.p1 || mine.p2 !== e.p2))) clash++;
+      if (!sameDiscs || e.c > rounds() || !testDists().includes(e.d) || (mine && (mine.p1 !== e.p1 || mine.p2 !== e.p2))) clash++;
       else if (!mine) { S.entries[key] = e; pairs++; }
       else { mine.spit = mine.spit || e.spit; mine.note = mine.note || e.note; }
     }
@@ -2788,7 +2851,7 @@ function newTest() {
   save();
   renderAll();
   backupSoon(true);
-  toast(n ? `Saved to Trends · new test starts with ${S.molds[S.sel.m].short} at ${DISTS[0]} ft` : 'Fresh test ready');
+  toast(n ? `Saved to Trends · new test starts with ${S.molds[S.sel.m].short} at ${S.sel.d} ft` : 'Fresh test ready');
 }
 
 // Start over: clear this test WITHOUT adding it to Trends. History, settings and discs are kept.
@@ -2800,7 +2863,7 @@ function discardTest() {
   S = defaultState(S.history, S.settings, S.molds);
   save();
   renderAll();
-  toast(n ? `Test cleared (not saved) · starts with ${S.molds[S.sel.m].short} at ${DISTS[0]} ft` : 'Fresh test ready');
+  toast(n ? `Test cleared (not saved) · starts with ${S.molds[S.sel.m].short} at ${S.sel.d} ft` : 'Fresh test ready');
 }
 
 function renderTestInfo() {

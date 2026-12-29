@@ -394,7 +394,6 @@ body.maximized .entry-stats { padding-left: 64px; }
 .rounds-seg button[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
 .rounds-seg.big button { min-height: 56px; font-size: 16px; }
 .rounds-seg.big button small { font-size: 12px; }
-.rounds-seg.two { grid-template-columns: repeat(2, 1fr); }
 
 /* ---------- v6: finished timer, controls, sideways (landscape) layout ---------- */
 /* the pill is small: take taps a little outside it too */

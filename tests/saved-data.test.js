@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { openApp, fixture } = require('./harness.js');
 
-for (const version of ['first-release', 'v1.8.0', 'v1.13.0', 'v1.14.0', 'v1.20.0', 'v1.21.0']) {
+for (const version of ['first-release', 'v1.8.0', 'v1.13.0', 'v1.14.0', 'v1.20.0', 'v1.21.0', 'v1.22.0']) {
   test(`data from ${version} opens with every score intact`, async () => {
     const old = fixture(version + '.json');
     const app = openApp({ saved: old });
@@ -29,7 +29,7 @@ for (const version of ['first-release', 'v1.8.0', 'v1.13.0', 'v1.14.0', 'v1.20.0
         assert.deepEqual(m[k], old.history[0].molds[i][k], k);
       }
     });
-    assert.equal(h.pairs ? h.pairs.length : null, ['v1.14.0', 'v1.20.0', 'v1.21.0'].includes(version) ? 60 : null);
+    assert.equal(h.pairs ? h.pairs.length : null, ['v1.14.0', 'v1.20.0', 'v1.21.0', 'v1.22.0'].includes(version) ? 60 : null);
 
     for (const t of ['standings', 'trends', 'feel', 'settings', 'log']) app.call('showView', t);
     await app.press('undoBtn');
