@@ -10,7 +10,7 @@ const slots = (app) => Object.keys(app.state.entries);
 
 // One saved 25 ft test. Disc 3 makes everything, the others only their 2nd putts.
 async function basement(app, name = 'Basement', outcome = (s) => [s.m === 3, 1]) {
-  app.call('setMaxDist', 25);
+  app.call('setRange', 'short');
   await app.fill(outcome);
   await app.saveTest(name);
 }
@@ -19,7 +19,7 @@ test('a 25 ft test is complete after 20 and 25 ft, in both orders', async () => 
   for (const order of ['walk', 'station']) {
     const app = openApp();
     app.setting('order', order);
-    app.call('setMaxDist', 25);
+    app.call('setRange', 'short');
     assert.deepEqual([...new Set(app.call('slotOrder').map((s) => s.d))], [20, 25]);
     for (let i = 0; i < 49; i++) await app.putt(1, 1); // auto-advance alone never leaves 25 ft
     assert.equal(app.state.finishedAt, null);
@@ -47,11 +47,11 @@ test('switching to 25 ft drops 30 and 35 ft only after asking, and Undo never br
   await app.log(0, 20, 1, 1, 1);
   await app.log(0, 35, 1, 1, 1);
   app.answers.confirm = false;
-  app.call('setMaxDist', 25);
+  app.call('setRange', 'short');
   assert.equal(app.state.settings.maxDist, 35);
   assert.equal(slots(app).length, 2);
   app.answers.confirm = true;
-  app.call('setMaxDist', 25);
+  app.call('setRange', 'short');
   assert.match(app.asked.at(-1).text, /1 pair already logged from 30 and 35 ft/);
   assert.deepEqual(slots(app), ['0-20-1']);
   assert.ok(app.state.sel.d <= 25);
@@ -61,9 +61,9 @@ test('switching to 25 ft drops 30 and 35 ft only after asking, and Undo never br
 
 test('switching back to 35 ft reopens a finished test at 30 ft', async () => {
   const app = openApp();
-  app.call('setMaxDist', 25);
+  app.call('setRange', 'short');
   await app.fill();
-  app.call('setMaxDist', 35);
+  app.call('setRange', 'full');
   assert.equal(app.state.finishedAt, null);
   assert.equal(app.state.sel.d, 30);
   assert.equal(slots(app).length, 50);
@@ -73,7 +73,7 @@ test('basement tests alone give a pick marked short range only', async () => {
   const app = openApp();
   await basement(app);
   const q = pick(app);
-  assert.equal(q.short, true);
+  assert.equal(q.only, 'short');
   assert.equal(q.pick.ent.short, 'Judge');
   assert.equal(q.pick.avg, 60);
   assert.equal(q.pick.pairs, 10);
@@ -84,7 +84,7 @@ test('a full test saved after 25 ft counts as short range too', async () => {
   const app = openApp();
   for (const d of [20, 25]) for (let m = 0; m < 5; m++) for (let c = 1; c <= 5; c++) await app.log(m, d, c, m === 1, 1);
   await app.saveTest('Stopped early');
-  assert.equal(pick(app).short, true);
+  assert.equal(pick(app).only, 'short');
   assert.equal(pick(app).pick.ent.short, 'KC Aviar');
 });
 
@@ -94,7 +94,7 @@ test('a pick from all four distances is used as soon as there is one', async () 
   await app.saveTest('Full');
   await basement(app);
   const q = pick(app);
-  assert.ok(!q.short);
+  assert.ok(!q.only);
   assert.equal(q.pick.ent.short, 'JK Aviar');
 });
 
@@ -105,7 +105,7 @@ test('per-test figures never mix short range and full tests', async () => {
   await app.fill(skill);
   await app.saveTest('Full 1');
   await basement(app, 'Short', skill);
-  app.call('setMaxDist', 35);
+  app.call('setRange', 'full');
   await app.fill(skill);
   await app.saveTest('Full 2');
   for (const r of ranked(app)) {
@@ -122,7 +122,7 @@ test('per-test figures never mix short range and full tests', async () => {
   assert.deepEqual([...lines[0].vals], [1, null, 3]);
   assert.deepEqual([...lines[1].vals], [null, 2, null]);
   app.el('trendMetric').value = 'total';
-  assert.match(trends(app, 'trendLegend'), /dashed = short range/);
+  assert.match(trends(app, 'trendLegend'), /solid = full tests · dashed = 20–25 ft only/);
   app.el('trendMetric').value = 'd20';
   assert.doesNotMatch(trends(app, 'trendLegend'), /dashed/);
 });
@@ -148,10 +148,10 @@ test('the PDF and the summary CSV cope with short range tests', async () => {
   assert.match(pdf(), /Clear pick, short range only/);
   assert.doesNotMatch(pdf(), /NaN|undefined|Infinity|null/);
   assert.match(app.call('buildHistoryCSV'), /Dynamic Discs Judge,1,30,15,15,,,10,100,/); // 30 and 35 ft blank, not 0
-  app.call('setMaxDist', 35);
+  app.call('setRange', 'full');
   await app.fill();
   await app.saveTest('Full');
-  assert.match(pdf(), /Dashed lines = short range tests/);
+  assert.match(pdf(), /dashed = 20/);
   assert.doesNotMatch(pdf(), /NaN|undefined|Infinity|null/);
 });
 
@@ -160,7 +160,7 @@ test('pairs from 30 ft on another phone in the same test are not slipped into a 
   await app.log(0, 20, 1, 1, 1);
   const other = app.reopen();
   await other.log(0, 30, 1, 1, 1);
-  app.call('setMaxDist', 25);
+  app.call('setRange', 'short');
   assert.equal(app.call('mergeRemote', other.stored), 1); // reported as a clash, so backup asks
   assert.deepEqual(slots(app), ['0-20-1']);
 });
