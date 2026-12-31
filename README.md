@@ -146,7 +146,7 @@ Ties are broken by 1st-putt makes, then the feel score (Feel tab), then fewer sp
   - Tap any entry to change its slot, either putt, spit-out or note, or to delete it.
 - **Current test: every putt** (CSV, one row per pair) has the columns `Cycle, Putter Mold, Distance (ft), 1st Putt, 2nd Putt, Pair Points, Notes`. 1st/2nd Putt are `1` (make) or `0` (miss), and "Cycle" is the round number. Spit-outs are listed in Notes. It covers the current test only.
 - **Export JSON** saves a full backup: the current test, feel notes, disc list, settings and all saved history. **Import JSON** replaces everything on the phone with one (it asks first). Backups from earlier versions still import.
-- **All tests: summary** (CSV): one row per disc per saved test, plus the current test if it has putts (rank, total, distance splits, 1st/2nd makes, spit-outs, ratings, notes). A distance with no putts is blank.
+- **All tests: summary** (CSV): one row per disc per saved test, plus the current test if it has putts (date the test started, rank, total, distance splits, 1st/2nd makes, spit-outs, ratings, notes). A distance with no putts is blank.
 - **This test** (top of Settings): **Save to Trends & start new test** (name it, e.g. "Jan league night"; unfinished tests are saved as *partial*) or **Start over without saving**.
 - **Reset** (bottom of Settings):
   - **Erase everything** wipes the current test *and* all history. You have to type `ERASE`. Your disc list, settings and backup connection stay.
