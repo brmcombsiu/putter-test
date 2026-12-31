@@ -5,7 +5,7 @@
    (default: 5 discs = 100 pairs). Data lives in localStorage.
    ========================================================= */
 
-const APP_VERSION = '1.23.0'; // keep in step with CACHE in sw.js
+const APP_VERSION = '1.24.0'; // keep in step with CACHE in sw.js
 const DEFAULT_MOLDS = [
   { name: 'JK Pro Aviar',        short: 'JK Aviar' },
   { name: 'KC Pro Aviar',        short: 'KC Aviar' },
@@ -529,10 +529,12 @@ function logOutcome(p1, p2) {
 
   let msg = label + (replaced ? ' — replaced' : '');
   const done = Object.keys(S.entries).length;
-  if (done === totalSlots() && !replaced) msg = `🏁 All ${totalSlots()} logged!`;
+  const finished = done === totalSlots() && !replaced;
+  if (finished) msg = `🏁 All ${totalSlots()} logged!`;
   if (S.settings.autoAdvance) advance();
   toast(msg);
-  renderAll();
+  if (finished) showView('standings'); // the last putt goes straight to the results
+  else renderAll();
 }
 
 // Spit-out button: on a logged pair it adds/removes the spit-out right away (undoable);
@@ -637,6 +639,7 @@ function renderEntry() {
 
 function renderStandings() {
   const { stats, ranked } = computeStats();
+  $('standFinishBtn').hidden = Object.keys(S.entries).length < totalSlots();
   const start = firstScoreTs();
   const last = Math.max(0, ...Object.values(S.entries).map((e) => e.ts));
   const n = Object.keys(S.entries).length;
@@ -3225,6 +3228,10 @@ function init() {
   });
   $('newTestBtn').addEventListener('click', newTest);
   $('finishBtn').addEventListener('click', newTest);
+  $('standFinishBtn').addEventListener('click', () => {
+    newTest();
+    if (!Object.keys(S.entries).length) showView('entry'); // saved, not cancelled: ready for the next test
+  });
   $('discardBtn').addEventListener('click', discardTest);
   $('eraseBtn').addEventListener('click', eraseAll);
 
