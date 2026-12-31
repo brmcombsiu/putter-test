@@ -5,7 +5,7 @@
    (default: 5 discs = 100 pairs). Data lives in localStorage.
    ========================================================= */
 
-const APP_VERSION = '1.22.0'; // keep in step with CACHE in sw.js
+const APP_VERSION = '1.22.1'; // keep in step with CACHE in sw.js
 const DEFAULT_MOLDS = [
   { name: 'JK Pro Aviar',        short: 'JK Aviar' },
   { name: 'KC Pro Aviar',        short: 'KC Aviar' },
@@ -2295,8 +2295,9 @@ function deleteEdit() {
 
 /* ---------------- export / import ---------------- */
 
-function today() {
-  const d = new Date();
+// YYYY-MM-DD on the phone's own calendar. toISOString() would give the UTC day, which is already tomorrow on a US evening.
+function isoDay(ts = Date.now()) {
+  const d = new Date(ts);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
@@ -2324,7 +2325,7 @@ function buildHistoryCSV() {
   if (Object.keys(S.entries).length && !list.some((h) => h.id === S.testId)) list.push(summarizeCurrent('Current test (not saved yet)'));
   for (const h of list) {
     for (const r of [...h.molds].sort((a, b) => a.rank - b.rank)) {
-      rows.push([h.label || fmtDate(h.start), new Date(h.start).toISOString().slice(0, 10), h.n, r.name, r.rank, r.total,
+      rows.push([h.label || fmtDate(h.start), isoDay(h.start), h.n, r.name, r.rank, r.total,
         ...DISTS.map((d) => (r.nByDist[d] ? r.byDist[d] : '')), r.first, r.n ? Math.round((r.first / r.n) * 100) : '', r.second, r.n,
         r.spits, r.feel ? r.feel.toFixed(1) : '', r.clean || '', r.grip || '', r.flight || '', r.conf || '',
         (r.tags || []).join('; '), r.matched || '', r.notes]);
@@ -2361,18 +2362,18 @@ async function shareOrDownload(filename, text, type) {
 
 function exportCSV() {
   if (!Object.keys(S.entries).length) { toast(S.history.length ? 'No putts in the current test. For saved tests, use All tests: summary' : 'No putts to export yet'); return; }
-  shareOrDownload(`putter-current-test-${today()}.csv`, buildCSV(), 'text/csv');
+  shareOrDownload(`putter-current-test-${isoDay()}.csv`, buildCSV(), 'text/csv');
 }
 
 function exportHistoryCSV() {
   if (!S.history.length && !Object.keys(S.entries).length) { toast('No tests to export yet'); return; }
-  shareOrDownload(`putter-all-tests-${today()}.csv`, buildHistoryCSV(), 'text/csv');
+  shareOrDownload(`putter-all-tests-${isoDay()}.csv`, buildHistoryCSV(), 'text/csv');
 }
 
 function exportTrendsPDF() {
   const sessions = trendSessions();
   if (!sessions.length) { toast('No saved tests to export yet'); return; }
-  shareOrDownload(`putting-report-${today()}.pdf`, buildTrendsPDF(sessions), 'application/pdf');
+  shareOrDownload(`putting-report-${isoDay()}.pdf`, buildTrendsPDF(sessions), 'application/pdf');
 }
 
 function backupData() {
@@ -2384,7 +2385,7 @@ function backupData() {
 
 function exportJSON() {
   const data = backupData();
-  shareOrDownload(`putter-test-backup-${today()}.json`, JSON.stringify(data, null, 2), 'application/json');
+  shareOrDownload(`putter-test-backup-${isoDay()}.json`, JSON.stringify(data, null, 2), 'application/json');
 }
 
 function importJSON(file) {
