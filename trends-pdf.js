@@ -397,12 +397,13 @@ function buildTrendsPDF(sessions) {
 
   section('Putter rankings', 60);
   for (const r of ranked) {
-    need(32);
-    const cy = y + 15;
+    need(42);
+    const cy = y + 20;
     doc.text(M + 9, cy + 5, String(r.rank), { size: 14, bold: true, color: r.rank === 1 ? RP.accent : RP.muted, align: 'center' });
-    doc.rect(M + 26, cy - 9, 8, 8, { fill: r.ent.color, r: 2 });
-    doc.text(M + 39, cy - 1.5, r.ent.name, { size: 10, bold: true, max: 170 });
-    doc.text(M + 39, cy + 10, `1st-putt ${p0(r.firstPct)} · ${plural(r.wins, 'win')} in ${plural(r.tests, 'test')}${r.missing ? ` · no putts at ${plural(r.missing, 'distance')}` : ''}`, { size: 8, color: RP.muted, max: 170 });
+    doc.rect(M + 26, cy - 13.5, 8, 8, { fill: r.ent.color, r: 2 });
+    doc.text(M + 39, cy - 6, r.ent.name, { size: 10, bold: true, max: 170 });
+    doc.text(M + 39, cy + 5, `1st putt ${p0(r.firstPct)} · 2nd putt ${p0(r.secondPct)}`, { size: 8.5, bold: true, max: 170 });
+    doc.text(M + 39, cy + 15, `${plural(r.wins, 'win')} in ${plural(r.tests, 'test')}${r.missing ? ` · no putts at ${plural(r.missing, 'distance')}` : ''}`, { size: 8, color: RP.muted, max: 170 });
     const bar = M + 216, bw = 256, at = (v) => bar + (Math.max(0, Math.min(NORM_TOTAL, v)) / NORM_TOTAL) * bw;
     doc.rect(bar, cy - 6, bw, 12, { fill: RP.soft, r: [0, 3, 3, 0] });
     if (r.avg !== null) {
@@ -412,7 +413,7 @@ function buildTrendsPDF(sessions) {
       for (const e of [lo, hi]) doc.line([[e, cy - 3], [e, cy + 3]], RP.ink, 1);
     }
     doc.text(M + CW, cy + 5, f1(r.avg), { size: 14, bold: true, align: 'right' });
-    y += 30;
+    y += 40;
     doc.line([[M, y], [M + CW, y]], RP.line, 0.5);
   }
   y += 6;
@@ -449,25 +450,28 @@ function buildTrendsPDF(sessions) {
     need(16 + rowsH);
     y += 6;
     const top = y, half = (CW - 24) / 2;
-    const heat = (x, title, note, val) => {
+    const cols = [...DISTS, 'all'], L = 74, gap = 12, cw = (CW - L - 2 * gap) / 3 / cols.length;
+    // three maps in a row, sharing the putter names on the left
+    const heat = (k, title, note, val) => {
+      const x = M + L + k * (cw * cols.length + gap);
       y = top;
       subhead(title, note, rowsH, x);
-      const cols = [...DISTS, 'all'], L = 74, cw = (half - L) / cols.length;
-      cols.forEach((c, j) => doc.text(x + L + cw * (j + 0.5), y + 8, c === 'all' ? 'All' : `${c} ft`, { size: 7.5, color: RP.muted, align: 'center' }));
+      cols.forEach((c, j) => doc.text(x + cw * (j + 0.5), y + 8, c === 'all' ? 'All' : `${c} ft`, { size: 7.5, color: RP.muted, align: 'center' }));
       const vals = ranked.flatMap((r) => cols.map((c) => val(r, c))).filter((v) => v !== null);
       const lo = Math.min(...vals), hi = Math.max(...vals);
       ranked.forEach((r, i) => {
         const cy = y + 13 + i * 19;
-        nameAt(r, x, cy + 9, L);
+        if (!k) nameAt(r, M, cy + 9, L);
         cols.forEach((c, j) => {
           const v = val(r, c), t = hi > lo ? (v - lo) / (hi - lo) : 0.5;
-          if (v !== null) doc.rect(x + L + cw * j + 1, cy + 1, cw - 2, 17, { fill: mixHex(...RP.heat, t), r: 3 });
-          doc.text(x + L + cw * (j + 0.5), cy + 12.5, p0(v), { size: 8.5, bold: true, align: 'center', color: v === null ? RP.muted : t > 0.7 ? RP.white : RP.ink });
+          if (v !== null) doc.rect(x + cw * j + 1, cy + 1, cw - 2, 17, { fill: mixHex(...RP.heat, t), r: 3 });
+          doc.text(x + cw * (j + 0.5), cy + 12.5, p0(v), { size: 8.5, bold: true, align: 'center', color: v === null ? RP.muted : t > 0.7 ? RP.white : RP.ink });
         });
       });
     };
-    heat(M, 'Points by distance', '% of points', (r, c) => (c === 'all' ? (r.avg === null ? null : r.avg / NORM_TOTAL) : r.distPct[c].pts));
-    heat(M + half + 24, '1st putts by distance', '% made', (r, c) => (c === 'all' ? r.firstPct : r.distPct[c].first));
+    heat(0, 'Points', '% by distance', (r, c) => (c === 'all' ? (r.avg === null ? null : r.avg / NORM_TOTAL) : r.distPct[c].pts));
+    heat(1, '1st putts', '% made by distance', (r, c) => (c === 'all' ? r.firstPct : r.distPct[c].first));
+    heat(2, '2nd putts', '% made by distance', (r, c) => (c === 'all' ? r.secondPct : r.distPct[c].second));
     y += rowsH + 14;
 
     const sure = comparable(ranked).filter((r) => r.avg !== null && r.se !== null);

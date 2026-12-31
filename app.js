@@ -915,8 +915,12 @@ function evenPairs(agg, dists = DISTS) {
   const ds = dists.filter((d) => agg.nByDist[d] > 0);
   return ds.length ? ds.length ** 2 / ds.reduce((a, d) => a + 1 / agg.nByDist[d], 0) : 0;
 }
-// 1st-putt % with each distance counting equally, like the score.
-const evenFirst = (agg, dists = DISTS) => mean(dists.filter((d) => agg.nByDist[d] > 0).map((d) => agg.firstByDist[d] / agg.nByDist[d]));
+// 2nd-putt makes at one distance: points = 2 × 1st makes + 2nd makes.
+const secondAt = (agg, d) => agg.byDist[d] - 2 * agg.firstByDist[d];
+// 1st- and 2nd-putt % with each distance counting equally, like the score.
+const evenRate = (agg, makes, dists) => mean(dists.filter((d) => agg.nByDist[d] > 0).map((d) => makes(d) / agg.nByDist[d]));
+const evenFirst = (agg, dists = DISTS) => evenRate(agg, (d) => agg.firstByDist[d], dists);
+const evenSecond = (agg, dists = DISTS) => evenRate(agg, (d) => secondAt(agg, d), dists);
 
 // How sure we are that disc a is better than disc b, and roughly how many more full
 // tests would make it 95% clear.
@@ -978,7 +982,7 @@ function allTimeStats(sessions, ents) {
     const last3 = scores.slice(-3);
     const distPct = Object.fromEntries(DISTS.map((d) => {
       const nd = agg.nByDist[d];
-      return [d, { pts: nd ? agg.byDist[d] / (nd * 3) : null, first: nd ? agg.firstByDist[d] / nd : null, n: nd }];
+      return [d, { pts: nd ? agg.byDist[d] / (nd * 3) : null, first: nd ? agg.firstByDist[d] / nd : null, second: nd ? secondAt(agg, d) / nd : null, n: nd }];
     }));
     const feels = played.map((r) => r.feel).filter(Boolean);
     const roundSds = played.map(discRoundSd).filter((v) => v !== null);
@@ -1001,7 +1005,7 @@ function allTimeStats(sessions, ents) {
       best: scores.length ? Math.max(...scores) : null,
       worst: scores.length ? Math.min(...scores) : null,
       last3: last3.length ? mean(last3) : null,
-      firstPct: evenFirst(agg),
+      firstPct: evenFirst(agg), secondPct: evenSecond(agg),
       spits: sum('spits'),
       missed: n * 2 - sum('first') - sum('second'),
       feel: mean(feels),
@@ -1559,14 +1563,15 @@ function renderTrends() {
       <div class="rank">${r.rank}</div>
       <div class="card-name"><i class="chip" style="background:${r.ent.color}"></i>${esc(r.ent.name)}</div>
       <div class="card-score">${f1(r.avg)}<small>/60</small></div>
-      <div class="card-meta">1st-putt ${p0(r.firstPct)} · ${r.wins} win${r.wins === 1 ? '' : 's'} in ${r.tests} test${r.tests === 1 ? '' : 's'}</div>
+      <div class="card-meta">1st putt <b>${p0(r.firstPct)}</b> · 2nd putt <b>${p0(r.secondPct)}</b><br>${r.wins} win${r.wins === 1 ? '' : 's'} in ${r.tests} test${r.tests === 1 ? '' : 's'}</div>
       </summary>
       <div class="card-meta wide">${r.pairs} pairs · avg place ${f1(r.avgRank)}</div>
       <div class="card-meta wide">Score ${range}${r.missing ? ` · <i>no putts at ${r.missing} distance${r.missing === 1 ? '' : 's'} yet</i>` : ''}</div>
       <div class="card-meta wide">Best ${f1(r.best)} · Worst ${f1(r.worst)} · Last 3 ${f1(r.last3)}${trend}${r.mixed ? ` · <i>${rangeNote(r)}</i>` : ''}</div>
       <div class="card-meta wide">Consistency: ${r.sd === null ? 'needs 2+ tests' : `±${f1(r.sd)} pts between tests`}${r.roundSd !== null ? ` · ±${Math.round(r.roundSd * 100)}% between rounds` : ''}${r.feel ? ` · Feel ${r.feel.toFixed(1)}/5` : ''}</div>
       <div class="card-meta wide">Spit-outs ${r.spits}${r.spits ? ` · ${per100(r.spits, r.pairs)} per 100 pairs` : ''}</div>
-      <div class="card-splits">${DISTS.map((d) => `<div class="split"><span>${d} ft</span>${p0(r.distPct[d].pts)}<span>1st ${p0(r.distPct[d].first)}</span></div>`).join('')}</div>
+      <div class="card-splits">${DISTS.map((d) => `<div class="split"><span>${d} ft</span>${p0(r.distPct[d].pts)}<span>1st ${p0(r.distPct[d].first)}</span><span>2nd ${p0(r.distPct[d].second)}</span></div>`).join('')}</div>
+      <p class="fine">Distance boxes: % of points, then 1st-putt and 2nd-putt %.</p>
     </details>`;
   }).join('');
 
@@ -2298,8 +2303,9 @@ function deleteEdit() {
 
 /* ---------------- export / import ---------------- */
 
-function today() {
-  const d = new Date();
+// YYYY-MM-DD on the phone's own calendar. toISOString() would give the UTC day, which is already tomorrow on a US evening.
+function isoDay(ts = Date.now()) {
+  const d = new Date(ts);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
@@ -2327,7 +2333,7 @@ function buildHistoryCSV() {
   if (Object.keys(S.entries).length && !list.some((h) => h.id === S.testId)) list.push(summarizeCurrent('Current test (not saved yet)'));
   for (const h of list) {
     for (const r of [...h.molds].sort((a, b) => a.rank - b.rank)) {
-      rows.push([h.label || fmtDate(h.start), new Date(h.start).toISOString().slice(0, 10), h.n, r.name, r.rank, r.total,
+      rows.push([h.label || fmtDate(h.start), isoDay(h.start), h.n, r.name, r.rank, r.total,
         ...DISTS.map((d) => (r.nByDist[d] ? r.byDist[d] : '')), r.first, r.n ? Math.round((r.first / r.n) * 100) : '', r.second, r.n,
         r.spits, r.feel ? r.feel.toFixed(1) : '', r.clean || '', r.grip || '', r.flight || '', r.conf || '',
         (r.tags || []).join('; '), r.matched || '', r.notes]);
@@ -2364,18 +2370,18 @@ async function shareOrDownload(filename, text, type) {
 
 function exportCSV() {
   if (!Object.keys(S.entries).length) { toast(S.history.length ? 'No putts in the current test. For saved tests, use All tests: summary' : 'No putts to export yet'); return; }
-  shareOrDownload(`putter-current-test-${today()}.csv`, buildCSV(), 'text/csv');
+  shareOrDownload(`putter-current-test-${isoDay()}.csv`, buildCSV(), 'text/csv');
 }
 
 function exportHistoryCSV() {
   if (!S.history.length && !Object.keys(S.entries).length) { toast('No tests to export yet'); return; }
-  shareOrDownload(`putter-all-tests-${today()}.csv`, buildHistoryCSV(), 'text/csv');
+  shareOrDownload(`putter-all-tests-${isoDay()}.csv`, buildHistoryCSV(), 'text/csv');
 }
 
 function exportTrendsPDF() {
   const sessions = trendSessions();
   if (!sessions.length) { toast('No saved tests to export yet'); return; }
-  shareOrDownload(`putting-report-${today()}.pdf`, buildTrendsPDF(sessions), 'application/pdf');
+  shareOrDownload(`putting-report-${isoDay()}.pdf`, buildTrendsPDF(sessions), 'application/pdf');
 }
 
 function backupData() {
@@ -2387,7 +2393,7 @@ function backupData() {
 
 function exportJSON() {
   const data = backupData();
-  shareOrDownload(`putter-test-backup-${today()}.json`, JSON.stringify(data, null, 2), 'application/json');
+  shareOrDownload(`putter-test-backup-${isoDay()}.json`, JSON.stringify(data, null, 2), 'application/json');
 }
 
 function importJSON(file) {
