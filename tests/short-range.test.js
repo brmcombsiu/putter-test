@@ -42,7 +42,7 @@ test('the choice is kept for the next test and after closing the app', async () 
   assert.deepEqual([saved.n, saved.slots], [50, 50]);
 });
 
-test('switching to 25 ft drops 30 and 35 ft only after asking, and Undo never brings them back', async () => {
+test('switching to 25 ft saves a test with 35 ft putts first, after asking, and Undo never brings them back', async () => {
   const app = openApp();
   await app.log(0, 20, 1, 1, 1);
   await app.log(0, 35, 1, 1, 1);
@@ -52,11 +52,20 @@ test('switching to 25 ft drops 30 and 35 ft only after asking, and Undo never br
   assert.equal(slots(app).length, 2);
   app.answers.confirm = true;
   app.call('setRange', 'short');
-  assert.match(app.asked.at(-1).text, /1 pair already logged from 30 and 35 ft/);
-  assert.deepEqual(slots(app), ['0-20-1']);
+  assert.match(app.asked.at(-1).text, /current test \(2\/100 pairs\) will be saved to Trends as PARTIAL/);
+  assert.deepEqual(slots(app), []);
+  assert.deepEqual(app.state.history.map((h) => h.n), [2]);
   assert.ok(app.state.sel.d <= 25);
   await app.press('undoBtn');
-  assert.deepEqual(slots(app), ['0-20-1']);
+  assert.deepEqual(slots(app), []);
+});
+
+test('switching to 25 ft with only 20 and 25 ft putts keeps the test going', async () => {
+  const app = openApp();
+  await app.log(0, 20, 1, 1, 1);
+  app.call('setRange', 'short');
+  assert.equal(app.asked.length, 0);
+  assert.deepEqual([slots(app), app.state.history.length], [['0-20-1'], 0]);
 });
 
 test('switching back to 35 ft reopens a finished test at 30 ft', async () => {

@@ -731,3 +731,22 @@ input[type="password"] { min-height: 44px; padding: 6px 8px; border-radius: 10px
 /* ---------- v1.24: the last putt opens Standings ---------- */
 body.maximized #view-standings { padding-top: 40px; } /* full screen: keep clear of the clock and ⤡ */
 #standFinishBtn { margin-top: 12px; }
+
+/* ---------- v1.25: indoor / outdoor switch above the outcome buttons ---------- */
+/* its own two hues, so it never looks like an outcome (green, blue, amber, red) or a spit-out (purple) */
+.place { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin-bottom: 8px; }
+.place button {
+  min-height: 44px; padding: 2px 4px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--text-2); font-size: 15px; line-height: 1.15;
+}
+.place button[hidden] { display: none; }
+.place small { font-size: 12px; white-space: nowrap; }
+.place b { white-space: nowrap; }
+.place button[aria-checked="true"] { background: var(--text); border-color: var(--text); color: #121417; }
+.place [data-range="short"][aria-checked="true"] { background: #4fd1c5; border-color: #4fd1c5; }
+.place [data-range="long"][aria-checked="true"] { background: #f59ac6; border-color: #f59ac6; }
+@media (orientation: landscape) and (max-height: 600px) {
+  .entry-right { grid-template-rows: auto 1fr auto auto; }
+  .place { margin-bottom: 0; }
+  .place button { min-height: 40px; }
+}
