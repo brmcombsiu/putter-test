@@ -5,7 +5,7 @@
    (default: 5 discs = 100 pairs). Data lives in localStorage.
    ========================================================= */
 
-const APP_VERSION = '1.24.0'; // keep in step with CACHE in sw.js
+const APP_VERSION = '1.25.0'; // keep in step with CACHE in sw.js
 const DEFAULT_MOLDS = [
   { name: 'JK Pro Aviar',        short: 'JK Aviar' },
   { name: 'KC Pro Aviar',        short: 'KC Aviar' },
@@ -16,9 +16,9 @@ const DEFAULT_MOLDS = [
 const DISTS = [20, 25, 30, 35];
 // Which distances a test covers: all four, or only the near or far half (a small room / outdoors).
 const RANGES = {
-  full: { dists: DISTS, name: 'full range' },
-  short: { dists: DISTS.filter((d) => d <= 25), name: 'short range' },
-  long: { dists: DISTS.filter((d) => d > 25), name: 'long range' },
+  full: { dists: DISTS, name: 'full range', place: 'All four' },
+  short: { dists: DISTS.filter((d) => d <= 25), name: 'short range', place: 'Indoors' },
+  long: { dists: DISTS.filter((d) => d > 25), name: 'long range', place: 'Outdoors' },
 };
 for (const q of Object.values(RANGES)) {
   q.min = q.dists[0];
@@ -1989,9 +1989,9 @@ function setupFeel() {
 
 // Make the test smaller: delete the pairs in slots it no longer has (asks first).
 // gone(slot) says which; back = where the selection goes instead. False = cancelled.
-function dropSlots(gone, back, question, where, tip = '') {
+function dropSlots(gone, back, question, where) {
   const extra = Object.values(S.entries).filter(gone);
-  if (extra.length && !confirm(`${question}\n\n${extra.length} pair${extra.length === 1 ? '' : 's'} already logged ${where} will be deleted.${tip}`)) {
+  if (extra.length && !confirm(`${question}\n\n${extra.length} pair${extra.length === 1 ? '' : 's'} already logged ${where} will be deleted.`)) {
     renderRoundsSwitch();
     return false;
   }
@@ -2005,20 +2005,30 @@ function dropSlots(gone, back, question, where, tip = '') {
 }
 
 // Distances of the test: 'short' (20 and 25 ft, indoors), 'long' (30 and 35 ft, outdoors) or 'full'.
+// Used by the switch on the Entry screen and by Settings. If this test has pairs from distances
+// the new one lacks, it is saved to Trends (asks first) and a new test starts: nothing is deleted.
 function setRange(k) {
   if (k === testRange()) return;
-  const { dists, min, max } = RANGES[k];
-  const dropped = DISTS.filter((d) => !dists.includes(d));
-  if (dropped.length && !dropSlots((s) => !dists.includes(s.d), { d: min }, `Switch to ${RANGES[k].words} only?`, `from ${dropped.join(' and ')} ft`,
-    '\n\nTo keep them, cancel and save this test to Trends first.')) return;
+  const { dists, min, max, place } = RANGES[k];
+  const outside = (s) => !dists.includes(s.d);
+  const saving = Object.values(S.entries).some(outside);
+  if (saving) {
+    const n = Object.keys(S.entries).length;
+    if (!confirm(`Switch to ${place} (${RANGES[k].words})?\n\nYour ${{ short: 'indoor', long: 'outdoor', full: 'current' }[testRange()]} test (${n}/${totalSlots()} pairs) will be saved to Trends${n < totalSlots() ? ' as PARTIAL' : ''}, and a new one starts.`)) return;
+    archiveCurrent(fmtDate(firstScoreTs()));
+  } else {
+    dropSlots(outside, { d: min }); // nothing to delete, but Undo must not bring back pairs from those distances
+  }
   S.settings.minDist = min;
   S.settings.maxDist = max;
-  if (!dists.includes(S.sel.d) || selectedEntry()) S.sel = firstEmpty() || { ...S.sel, d: dists.includes(S.sel.d) ? S.sel.d : min };
+  if (saving) S = defaultState(S.history, S.settings, S.molds);
+  else if (!dists.includes(S.sel.d) || selectedEntry()) S.sel = firstEmpty() || { ...S.sel, d: dists.includes(S.sel.d) ? S.sel.d : min };
   draft.spitKey = null; // it belonged to the slot selected before
   save();
   renderAll();
   if (currentView !== 'settings') renderSettings();
-  toast(`${testDists().join(', ')} ft · ${totalSlots()} pairs`);
+  if (saving) backupSoon(true);
+  toast(`${saving ? 'Saved to Trends · ' : ''}${place}: ${testDists().join(', ')} ft · ${totalSlots()} pairs`);
 }
 
 function setRounds(r) {
@@ -2042,6 +2052,7 @@ function renderRoundsSwitch() {
   document.querySelectorAll('[data-range]').forEach((b) => {
     b.setAttribute('aria-checked', b.dataset.range === testRange());
   });
+  $('placeAll').hidden = testRange() !== 'full'; // on the Entry screen only while it's the one in use
 }
 
 function setupRounds() {

@@ -57,6 +57,12 @@
       </div>
 
       <div class="entry-right">
+        <!-- which kind of test you're logging, right above the buttons you tap; tap the other to switch -->
+        <div class="place" id="placeSwitch" role="radiogroup" aria-label="Indoor or outdoor test">
+          <button role="radio" data-range="short" aria-checked="false"><b>🏠 Indoors</b> <small>20 &amp; 25 ft</small></button>
+          <button role="radio" data-range="long" aria-checked="false"><b>🌳 Outdoors</b> <small>30 &amp; 35 ft</small></button>
+          <button role="radio" data-range="full" id="placeAll" aria-checked="true" hidden><b>All four</b> <small>20–35 ft</small></button>
+        </div>
         <div class="outcomes">
           <button class="out out-3" data-p1="1" data-p2="1">Both</button>
           <button class="out out-2" data-p1="1" data-p2="0">1st Only</button>
@@ -262,7 +268,7 @@
           <button role="radio" data-range="long" aria-checked="false">30 &amp; 35 ft<small>Outdoors</small></button>
           <button role="radio" data-range="full" aria-checked="true">All four<small>20 to 35 ft</small></button>
         </div>
-        <p class="fine">Putt from 20 and 25 ft indoors, and from 30 and 35 ft when you can get outside. Each distance counts equally in the all-time score, so the two add up to a full comparison, as long as you throw the same discs in both. Trends tells you which distances need more putts. The choice carries over to new tests, and saved tests don't change. Switching deletes anything already logged in this test from the distances you drop (it asks first), so save the test first.</p>
+        <p class="fine">Putt from 20 and 25 ft indoors, and from 30 and 35 ft when you can get outside. Each distance counts equally in the all-time score, so the two add up to a full comparison, as long as you throw the same discs in both. Trends tells you which distances need more putts. The choice carries over to new tests, and saved tests don't change. You can also switch with <b>🏠 Indoors / 🌳 Outdoors</b> on the Entry screen. If this test already has putts from the distances you drop, it is saved to Trends (it asks first) and a new test starts.</p>
       </section>
       <section class="set-card">
         <h2 class="set-head"><span class="set-ico" aria-hidden="true">👆</span>Entering putts</h2>
@@ -427,7 +433,7 @@
 
       <h4>How a test works</h4>
       <ul>
-        <li>Each disc is thrown from <b>20, 25, 30 and 35 ft</b> (or only 20 and 25 ft indoors, or only 30 and 35 ft outdoors: <b>Settings → Distances</b>), for <b>2, 3 or 5 rounds</b> (more rounds = more reliable, fewer = faster).</li>
+        <li>Each disc is thrown from <b>20, 25, 30 and 35 ft</b> (or only 20 and 25 ft indoors, or only 30 and 35 ft outdoors: tap <b>🏠 Indoors</b> or <b>🌳 Outdoors</b> on the Entry screen), for <b>2, 3 or 5 rounds</b> (more rounds = more reliable, fewer = faster).</li>
         <li>Every throw is a <b>pair</b>: two putts with two copies of the same disc. <b>1st putt made = 2 pts</b>, <b>2nd putt made = 1 pt</b>, so a pair is worth up to 3.</li>
         <li>A random disc goes first in each round, so no disc always gets the "fresh arm" spot.</li>
       </ul>
@@ -460,6 +466,7 @@
 
       <h4>What's new in <span id="aboutVer2"></span></h4>
       <ul>
+        <li><b>🏠 Indoors / 🌳 Outdoors on the Entry screen:</b> the lit one, right above the outcome buttons, is the test you're logging. Tap the other to switch. Putts you've already logged are saved to Trends first instead of being deleted.</li>
         <li><b>Straight to the results:</b> the last putt of a test opens <b>Standings</b>, with <b>🏁 Test complete · Save to Trends &amp; start new</b> at the end.</li>
         <li><b>1st-putt and 2nd-putt % for every putter</b> in Trends: both show on each ranking card (tap it for each distance) and in the PDF report.</li>
         <li><b>Right dates in the CSV:</b> evening tests no longer show the next day's date in <b>All tests: summary</b>. Export it again to correct older tests.</li>

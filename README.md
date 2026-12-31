@@ -7,7 +7,7 @@ An offline tracker for an indoor putting test (two-disc pairs per station). Plai
 **Test grid:** your discs (2–8, default 5) × 4 distances (20/25/30/35 ft) × **2, 3 or 5 rounds**. With 5 discs that's **40, 60 or 100 pairs** (80, 120 or 200 putts). With **Settings → Distances** on 20 & 25 ft or 30 & 35 ft, a test is half of that.
 **Scoring:** 1st-putt make = 2, 2nd-putt make = 1, both = 3. Max per disc: 3 × rounds per distance (6 / 9 / 15) and 12 × rounds in total (24 / 36 / 60), or 6 × rounds (12 / 18 / 30) in a two-distance test.
 
-**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.24.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
+**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.25.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
 
 Default discs: JK Pro Aviar · KC Pro Aviar · Gateway Wizard · Dynamic Discs Judge · Discraft Focus. Change them in **Settings**.
 
@@ -44,10 +44,10 @@ build-single.py        bundles everything into dist/putter-test.html
 - Switching to fewer rounds deletes anything already logged in the dropped rounds (it asks first). The choice carries over to new tests.
 - Trends scale every test to 60 points, so tests of any length compare fairly; saved tests shorter than 5 rounds are tagged (e.g. "2 rounds").
 
-**Distances (20 & 25 ft, 30 & 35 ft, or all four):** in **Settings → Distances**. Use 20 & 25 ft indoors in a small room, and 30 & 35 ft when you can get outside.
+**Distances (20 & 25 ft, 30 & 35 ft, or all four):** tap **🏠 Indoors** or **🌳 Outdoors** above the outcome buttons on the Entry screen, or use **Settings → Distances** (the only place to pick all four). The lit one is the test you're logging: blue-green for indoors, pink for outdoors. Use 20 & 25 ft indoors in a small room, and 30 & 35 ft when you can get outside.
 - Together they make a full comparison, because each distance counts equally in the all-time score. Throw the same discs in both.
 - Under the league night pick, Trends says when one half has fallen behind, and about how many tests of it would even things out.
-- Switching deletes anything logged in the current test from the distances you drop (it asks first), so save the test first. The choice carries over to new tests; saved tests don't change.
+- If the current test has putts from the distances you drop, switching saves it to Trends (as partial if it isn't finished; it asks first) and starts a new test. Nothing is deleted. The choice carries over to new tests; saved tests don't change.
 - A saved test with putts from 20 and 25 ft only counts as **short range**, also if it was a full test saved early, and one from 30 and 35 ft only as **long range**. Short range scores look better and long range scores worse, so Trends compares each kind of test only with its own kind (see [Statistics](#statistics-trends)).
 
 **Entry tab (the default screen)**

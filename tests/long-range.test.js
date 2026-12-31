@@ -34,21 +34,38 @@ test('an outdoor test is only 30 and 35 ft, and the next test starts there too',
   }
 });
 
-test('switching from indoors to outdoors drops 20 and 25 ft only after asking', async () => {
+test('switching from indoors to outdoors saves the indoor putts first, after asking', async () => {
   const app = openApp();
   app.call('setRange', 'short');
+  assert.equal(app.asked.length, 0); // nothing logged: no question
   await app.log(0, 20, 1, 1, 1);
   app.answers.confirm = false;
   app.call('setRange', 'long');
   assert.equal(app.call('testRange'), 'short');
   assert.deepEqual(slots(app), ['0-20-1']);
+  assert.equal(app.state.history.length, 0);
   app.answers.confirm = true;
+  const id = app.state.testId;
   app.call('setRange', 'long');
-  assert.match(app.asked.at(-1).text, /1 pair already logged from 20 and 25 ft will be deleted[\s\S]*save this test/);
+  assert.match(app.asked.at(-1).text, /Switch to Outdoors[\s\S]*indoor test \(1\/50 pairs\) will be saved to Trends as PARTIAL/);
   assert.deepEqual(slots(app), []);
   assert.equal(app.state.sel.d, 30);
+  const again = app.reopen().state;
+  assert.deepEqual(again.history.map((h) => [h.id, h.n, h.slots, h.molds[0].nByDist[20]]), [[id, 1, 50, 1]]);
+  assert.notEqual(again.testId, id);
   await app.press('undoBtn');
   assert.deepEqual(slots(app), []);
+});
+
+test('the Entry screen lights up the kind of test in use, and tapping the other one switches', async () => {
+  const app = openApp();
+  const button = (k) => app.run(`[...document.querySelectorAll('[data-range]')]`).find((b) => b.dataset.range === k); // Entry comes first
+  const lit = () => ['short', 'long', 'full'].filter((k) => button(k).getAttribute('aria-checked') === 'true');
+  assert.deepEqual([lit(), app.el('placeAll').hidden], [['full'], false]);
+  for (const k of ['long', 'short']) {
+    await app.run('document').fire('click', { target: { closest: (sel) => (sel === '[data-range]' ? button(k) : null) } });
+    assert.deepEqual([app.call('testRange'), lit(), app.el('placeAll').hidden], [k, [k], true]);
+  }
 });
 
 test('indoor and outdoor tests add up to the same score and pick as full tests', async () => {
