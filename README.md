@@ -7,7 +7,7 @@ An offline tracker for an indoor putting test (two-disc pairs per station). Plai
 **Test grid:** your discs (2–8, default 5) × 4 distances (20/25/30/35 ft) × **2, 3 or 5 rounds**. With 5 discs that's **40, 60 or 100 pairs** (80, 120 or 200 putts). With **Settings → Distances** on 20 & 25 ft or 30 & 35 ft, a test is half of that.
 **Scoring:** 1st-putt make = 2, 2nd-putt make = 1, both = 3. Max per disc: 3 × rounds per distance (6 / 9 / 15) and 12 × rounds in total (24 / 36 / 60), or 6 × rounds (12 / 18 / 30) in a two-distance test.
 
-**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.22.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
+**Version:** shown in **ⓘ About** and at the bottom of **Settings** (current: v1.24.0). **ⓘ** in the header opens About & getting started; it also opens by itself the first time the app is used.
 
 Default discs: JK Pro Aviar · KC Pro Aviar · Gateway Wizard · Dynamic Discs Judge · Discraft Focus. Change them in **Settings**.
 
@@ -133,7 +133,7 @@ Ties are broken by 1st-putt makes, then the feel score (Feel tab), then fewer sp
 - **New phone:** connect the same repository. The app offers to load the backup if the phone is empty or has fewer saved tests than the backup.
 - **Token:** it's stored only on the phone, in a separate storage key. It never goes in backups or JSON exports, and it can only reach the repository you picked when you made it. If it expires, the status turns red; make a new token and connect again.
 
-**Starting a new test:** when every slot is logged, a green **🏁 Test complete · Save to Trends & start new** button appears on the Entry screen. Any time, **Settings → This test** (the first card) has **Save to Trends & start new test** (you can name the test; an unfinished one is saved as *partial*) and **Start over without saving** (clears this test's putts and feel notes without adding it to Trends; saved tests stay).
+**Starting a new test:** the last putt opens Standings, with a green **🏁 Test complete · Save to Trends & start new** button at the end. The same button is on the Entry screen, where you can still **Undo** or fix a pair first. Any time, **Settings → This test** (the first card) has **Save to Trends & start new test** (you can name the test; an unfinished one is saved as *partial*) and **Start over without saving** (clears this test's putts and feel notes without adding it to Trends; saved tests stay).
 
 **Settings tab:** each section is its own card: This test, Discs, Test length, Distances, Entering putts (Auto-advance, its order, the entry log), Starting discs, Screen & display (Keep screen from timing out, full screen, rotation, sideways layout), Automatic backup, Export & import files, and Reset. The version number and **Check for updates** are at the bottom.
 - **Discs in this test:** add a disc (name plus an optional short button label), remove one (✕), rename one (✎) or move one up or down (▲▼).
