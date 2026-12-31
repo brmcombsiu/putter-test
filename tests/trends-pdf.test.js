@@ -33,7 +33,10 @@ test('the report has every section and the same numbers as Trends', async () => 
   for (const title of ['Putting report', 'Putter rankings', 'Best putter at each distance', 'Every putter in detail', 'Over time',
     'My putting', 'When do I putt best?', 'Spit-outs', 'Saved tests', 'League prep']) assert.ok(text.includes(title), title);
   const ranked = app.run('(() => { const s = trendSessions(); return allTimeStats(s, trendEntities(s)); })()');
-  for (const r of ranked) assert.ok(text.includes(`${r.ent.name} 1st-putt`) && text.includes(r.avg.toFixed(1)), r.ent.name);
+  for (const r of ranked) {
+    const pct = (v) => Math.round(v * 100) + '%';
+    assert.ok(text.includes(`${r.ent.name} 1st putt ${pct(r.firstPct)} · 2nd putt ${pct(r.secondPct)}`) && text.includes(r.avg.toFixed(1)), r.ent.name);
+  }
 });
 
 test('the button needs a test, and includes the current one only when ticked', async () => {
