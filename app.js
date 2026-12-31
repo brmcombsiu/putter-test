@@ -5,7 +5,7 @@
    (default: 5 discs = 100 pairs). Data lives in localStorage.
    ========================================================= */
 
-const APP_VERSION = '1.22.1'; // keep in step with CACHE in sw.js
+const APP_VERSION = '1.23.0'; // keep in step with CACHE in sw.js
 const DEFAULT_MOLDS = [
   { name: 'JK Pro Aviar',        short: 'JK Aviar' },
   { name: 'KC Pro Aviar',        short: 'KC Aviar' },
@@ -912,8 +912,12 @@ function evenPairs(agg, dists = DISTS) {
   const ds = dists.filter((d) => agg.nByDist[d] > 0);
   return ds.length ? ds.length ** 2 / ds.reduce((a, d) => a + 1 / agg.nByDist[d], 0) : 0;
 }
-// 1st-putt % with each distance counting equally, like the score.
-const evenFirst = (agg, dists = DISTS) => mean(dists.filter((d) => agg.nByDist[d] > 0).map((d) => agg.firstByDist[d] / agg.nByDist[d]));
+// 2nd-putt makes at one distance: points = 2 × 1st makes + 2nd makes.
+const secondAt = (agg, d) => agg.byDist[d] - 2 * agg.firstByDist[d];
+// 1st- and 2nd-putt % with each distance counting equally, like the score.
+const evenRate = (agg, makes, dists) => mean(dists.filter((d) => agg.nByDist[d] > 0).map((d) => makes(d) / agg.nByDist[d]));
+const evenFirst = (agg, dists = DISTS) => evenRate(agg, (d) => agg.firstByDist[d], dists);
+const evenSecond = (agg, dists = DISTS) => evenRate(agg, (d) => secondAt(agg, d), dists);
 
 // How sure we are that disc a is better than disc b, and roughly how many more full
 // tests would make it 95% clear.
@@ -975,7 +979,7 @@ function allTimeStats(sessions, ents) {
     const last3 = scores.slice(-3);
     const distPct = Object.fromEntries(DISTS.map((d) => {
       const nd = agg.nByDist[d];
-      return [d, { pts: nd ? agg.byDist[d] / (nd * 3) : null, first: nd ? agg.firstByDist[d] / nd : null, n: nd }];
+      return [d, { pts: nd ? agg.byDist[d] / (nd * 3) : null, first: nd ? agg.firstByDist[d] / nd : null, second: nd ? secondAt(agg, d) / nd : null, n: nd }];
     }));
     const feels = played.map((r) => r.feel).filter(Boolean);
     const roundSds = played.map(discRoundSd).filter((v) => v !== null);
@@ -998,7 +1002,7 @@ function allTimeStats(sessions, ents) {
       best: scores.length ? Math.max(...scores) : null,
       worst: scores.length ? Math.min(...scores) : null,
       last3: last3.length ? mean(last3) : null,
-      firstPct: evenFirst(agg),
+      firstPct: evenFirst(agg), secondPct: evenSecond(agg),
       spits: sum('spits'),
       missed: n * 2 - sum('first') - sum('second'),
       feel: mean(feels),
@@ -1556,14 +1560,15 @@ function renderTrends() {
       <div class="rank">${r.rank}</div>
       <div class="card-name"><i class="chip" style="background:${r.ent.color}"></i>${esc(r.ent.name)}</div>
       <div class="card-score">${f1(r.avg)}<small>/60</small></div>
-      <div class="card-meta">1st-putt ${p0(r.firstPct)} · ${r.wins} win${r.wins === 1 ? '' : 's'} in ${r.tests} test${r.tests === 1 ? '' : 's'}</div>
+      <div class="card-meta">1st putt <b>${p0(r.firstPct)}</b> · 2nd putt <b>${p0(r.secondPct)}</b><br>${r.wins} win${r.wins === 1 ? '' : 's'} in ${r.tests} test${r.tests === 1 ? '' : 's'}</div>
       </summary>
       <div class="card-meta wide">${r.pairs} pairs · avg place ${f1(r.avgRank)}</div>
       <div class="card-meta wide">Score ${range}${r.missing ? ` · <i>no putts at ${r.missing} distance${r.missing === 1 ? '' : 's'} yet</i>` : ''}</div>
       <div class="card-meta wide">Best ${f1(r.best)} · Worst ${f1(r.worst)} · Last 3 ${f1(r.last3)}${trend}${r.mixed ? ` · <i>${rangeNote(r)}</i>` : ''}</div>
       <div class="card-meta wide">Consistency: ${r.sd === null ? 'needs 2+ tests' : `±${f1(r.sd)} pts between tests`}${r.roundSd !== null ? ` · ±${Math.round(r.roundSd * 100)}% between rounds` : ''}${r.feel ? ` · Feel ${r.feel.toFixed(1)}/5` : ''}</div>
       <div class="card-meta wide">Spit-outs ${r.spits}${r.spits ? ` · ${per100(r.spits, r.pairs)} per 100 pairs` : ''}</div>
-      <div class="card-splits">${DISTS.map((d) => `<div class="split"><span>${d} ft</span>${p0(r.distPct[d].pts)}<span>1st ${p0(r.distPct[d].first)}</span></div>`).join('')}</div>
+      <div class="card-splits">${DISTS.map((d) => `<div class="split"><span>${d} ft</span>${p0(r.distPct[d].pts)}<span>1st ${p0(r.distPct[d].first)}</span><span>2nd ${p0(r.distPct[d].second)}</span></div>`).join('')}</div>
+      <p class="fine">Distance boxes: % of points, then 1st-putt and 2nd-putt %.</p>
     </details>`;
   }).join('');
 
